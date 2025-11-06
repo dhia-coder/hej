@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  learning-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: learning-service-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://learning-service-db:5432/learning_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: root
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8090:8090"
+    depends_on:
+      learning-service-db:
+        condition: service_healthy
+    networks:
+      - ls-network
+
+  learning-service-db:
+    image: postgres:15-alpine
+    container_name: learning-service-db
+    environment:
+      POSTGRES_DB: learning_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+    ports:
+      - "5433:5432"
+    volumes:
+      - ls_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ls-network
+
+volumes:
+  ls_postgres_data:
+    driver: local
+
+networks:
+  ls-network:
+    driver: bridge
+
+

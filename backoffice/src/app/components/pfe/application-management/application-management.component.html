@@ -1,0 +1,238 @@
+<div class="application-management-container">
+  <div class="header">
+    <h2>Application Management</h2>
+    <div class="subject-info" *ngIf="subjectTitle">
+      <span class="subject-title">{{ subjectTitle }}</span>
+    </div>
+    <button routerLink="/pfe" class="btn btn-outline">
+      <i class="fas fa-arrow-left"></i> Back to PFE Subjects
+    </button>
+  </div>
+
+  <div class="applications-container" *ngIf="!loading">
+    <div class="application-card" *ngFor="let application of applications">
+      <div class="application-header">
+        <div class="student-info">
+          <h3 class="student-name">{{ application.studentName }}</h3>
+          <span class="student-email">{{ application.studentEmail }}</span>
+        </div>
+        <div class="application-meta">
+          <span class="status-badge" [class]="getStatusClass(application.status)">
+            {{ getStatusText(application.status) }}
+          </span>
+          <span class="workflow-badge" *ngIf="application.workflowStep && application.status === 'ACCEPTED'">
+            {{ getWorkflowStepText(application.workflowStep) }}
+          </span>
+          <span class="applied-date">Applied: {{ application.appliedAt | date:'short' }}</span>
+        </div>
+      </div>
+
+      <div class="application-content">
+        <div class="motivation-section">
+          <h4>Motivation</h4>
+          <p class="motivation-text">{{ application.motivation }}</p>
+        </div>
+
+        <div class="review-section" *ngIf="application.status !== 'PENDING' && application.reviewComment">
+          <h4>Review</h4>
+          <div class="review-info">
+            <p class="review-comment">{{ application.reviewComment }}</p>
+            <div class="review-meta">
+              <span class="reviewed-by">Reviewed by: {{ application.reviewedByName }}</span>
+              <span class="reviewed-date">{{ application.reviewedAt | date:'short' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workflow Management Section -->
+        <div class="workflow-section" *ngIf="application.status === 'ACCEPTED' && application.workflowStep" 
+             style="margin-top: 24px; padding: 24px; background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; border: 2px solid #3b82f6; box-shadow: 0 8px 16px -4px rgba(59, 130, 246, 0.2);">
+          <h4 style="margin: 0 0 24px 0; color: #1f2937; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 2px solid #e5e7eb;">📋 PFE Workflow Progress</h4>
+          
+          <!-- Project Review -->
+          <div class="workflow-step" *ngIf="application.workflowStep === 'PROJECT_REVIEW'" 
+               style="background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; border: 2px solid #e5e7eb; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); transition: all 0.3s ease; position: relative; overflow: hidden;">
+            <div class="step-header" style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px; font-weight: 700; font-size: 18px; color: #1f2937;">
+              <i class="fas fa-code" style="font-size: 24px; color: #3b82f6; background: rgba(59, 130, 246, 0.1); padding: 8px; border-radius: 8px;"></i>
+              <span>Project Review Required</span>
+            </div>
+            <p style="margin: 0 0 20px 0; color: #4b5563; line-height: 1.6; font-size: 15px;">Student has uploaded their project. Review and approve/reject.</p>
+            
+            <div class="workflow-actions" *ngIf="reviewingWorkflowId !== application.id" style="margin-bottom: 20px;">
+              <button (click)="startWorkflowReview(application.id, 'project')" class="btn btn-primary" 
+                      style="padding: 12px 24px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; border: none; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white;">
+                <i class="fas fa-eye" style="font-size: 14px;"></i> Review Project
+              </button>
+            </div>
+
+            <div class="workflow-form" *ngIf="reviewingWorkflowId === application.id && reviewType === 'project'">
+              <div class="form-group">
+                <label>Project Review Comment</label>
+                <textarea [(ngModel)]="workflowComment" class="form-control" rows="3" 
+                         placeholder="Add your project review comments..."></textarea>
+              </div>
+              <div class="form-actions">
+                <button (click)="submitWorkflowReview(application.id, 'project', true)" class="btn btn-success">
+                  <i class="fas fa-check"></i> Approve Project
+                </button>
+                <button (click)="submitWorkflowReview(application.id, 'project', false)" class="btn btn-danger">
+                  <i class="fas fa-times"></i> Reject Project
+                </button>
+                <button (click)="cancelWorkflowReview()" class="btn btn-outline">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Report Review -->
+          <div class="workflow-step" *ngIf="application.workflowStep === 'REPORT_REVIEW'">
+            <div class="step-header">
+              <i class="fas fa-file-alt"></i>
+              <span>Report Review Required</span>
+            </div>
+            <p>Student has uploaded their final report. Review and approve/reject.</p>
+            
+            <div class="workflow-actions" *ngIf="reviewingWorkflowId !== application.id">
+              <button (click)="startWorkflowReview(application.id, 'report')" class="btn btn-primary">
+                <i class="fas fa-eye"></i> Review Report
+              </button>
+            </div>
+
+            <div class="workflow-form" *ngIf="reviewingWorkflowId === application.id && reviewType === 'report'">
+              <div class="form-group">
+                <label>Report Review Comment</label>
+                <textarea [(ngModel)]="workflowComment" class="form-control" rows="3" 
+                         placeholder="Add your report review comments..."></textarea>
+              </div>
+              <div class="form-actions">
+                <button (click)="submitWorkflowReview(application.id, 'report', true)" class="btn btn-success">
+                  <i class="fas fa-check"></i> Approve Report
+                </button>
+                <button (click)="submitWorkflowReview(application.id, 'report', false)" class="btn btn-danger">
+                  <i class="fas fa-times"></i> Reject Report
+                </button>
+                <button (click)="cancelWorkflowReview()" class="btn btn-outline">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Jury Scheduling -->
+          <div class="workflow-step" *ngIf="application.workflowStep === 'JURY_SCHEDULING'">
+            <div class="step-header">
+              <i class="fas fa-calendar"></i>
+              <span>Schedule Jury Presentation</span>
+            </div>
+            <p>Both project and report have been approved. Schedule the jury presentation.</p>
+            
+            <div class="workflow-actions" *ngIf="reviewingWorkflowId !== application.id">
+              <button (click)="startWorkflowReview(application.id, 'jury')" class="btn btn-primary">
+                <i class="fas fa-calendar-plus"></i> Schedule Jury
+              </button>
+            </div>
+
+            <div class="workflow-form" *ngIf="reviewingWorkflowId === application.id && reviewType === 'jury'">
+              <div class="form-group">
+                <label>Jury Date & Time</label>
+                <input type="datetime-local" [(ngModel)]="juryDate" class="form-control">
+              </div>
+              <div class="form-group">
+                <label>Jury Location</label>
+                <input type="text" [(ngModel)]="juryLocation" class="form-control" 
+                       placeholder="e.g., Room A101, Building B">
+              </div>
+              <div class="form-group">
+                <label>Additional Comments (Optional)</label>
+                <textarea [(ngModel)]="workflowComment" class="form-control" rows="2" 
+                         placeholder="Any additional instructions for the student..."></textarea>
+              </div>
+              <div class="form-actions">
+                <button (click)="submitJuryScheduling(application.id)" class="btn btn-success">
+                  <i class="fas fa-check"></i> Schedule Jury
+                </button>
+                <button (click)="cancelWorkflowReview()" class="btn btn-outline">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Completed Status -->
+          <div class="workflow-step completed" *ngIf="application.workflowStep === 'COMPLETED'">
+            <div class="step-header">
+              <i class="fas fa-trophy"></i>
+              <span>PFE Completed! 🎉</span>
+            </div>
+            <div class="completion-info" *ngIf="application.juryDate">
+              <p><strong>Jury Date:</strong> {{ application.juryDate | date:'full' }}</p>
+              <p *ngIf="application.juryLocation"><strong>Location:</strong> {{ application.juryLocation }}</p>
+            </div>
+          </div>
+
+          <!-- Progress Indicator -->
+          <div class="progress-indicator">
+            <div class="progress-steps">
+              <div class="progress-step" [class.completed]="isStepCompleted('APPLICATION_REVIEW', application.workflowStep)">
+                <span>1</span> Application
+              </div>
+              <div class="progress-step" [class.completed]="isStepCompleted('PROJECT_UPLOAD', application.workflowStep)">
+                <span>2</span> Project
+              </div>
+              <div class="progress-step" [class.completed]="isStepCompleted('REPORT_UPLOAD', application.workflowStep)">
+                <span>3</span> Report
+              </div>
+              <div class="progress-step" [class.completed]="isStepCompleted('JURY_SCHEDULING', application.workflowStep)">
+                <span>4</span> Jury
+              </div>
+              <div class="progress-step" [class.completed]="application.workflowStep === 'COMPLETED'">
+                <span>5</span> Complete
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="application-actions" *ngIf="application.status === 'PENDING'">
+        <div class="review-form" *ngIf="reviewingApplicationId === application.id; else reviewButtons">
+          <div class="form-group">
+            <label for="reviewComment">Review Comment</label>
+            <textarea 
+              id="reviewComment"
+              [(ngModel)]="reviewComment"
+              class="form-control"
+              placeholder="Add your review comment..."
+              rows="3"></textarea>
+          </div>
+          <div class="form-actions">
+            <button 
+              (click)="reviewApplication(application.id, 'ACCEPTED')" 
+              class="btn btn-success">
+              <i class="fas fa-check"></i> Accept
+            </button>
+            <button 
+              (click)="reviewApplication(application.id, 'REJECTED')" 
+              class="btn btn-danger">
+              <i class="fas fa-times"></i> Reject
+            </button>
+            <button (click)="cancelReview()" class="btn btn-outline">Cancel</button>
+          </div>
+        </div>
+
+        <ng-template #reviewButtons>
+          <button 
+            (click)="startReview(application.id)" 
+            class="btn btn-primary">
+            <i class="fas fa-gavel"></i> Review Application
+          </button>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Loading applications...</p>
+  </div>
+
+  <div class="no-applications" *ngIf="!loading && applications.length === 0">
+    <i class="fas fa-inbox fa-3x"></i>
+    <h3>No applications yet</h3>
+    <p>Students haven't applied to this PFE subject yet.</p>
+  </div>
+</div>

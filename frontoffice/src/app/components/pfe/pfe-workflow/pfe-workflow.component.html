@@ -1,0 +1,217 @@
+<div class="workflow-container">
+  <div class="header">
+    <h2>PFE Progress Tracker</h2>
+    <div class="subject-info" *ngIf="application">
+      <h3>{{ application.subjectTitle }}</h3>
+      <p>Consultant: {{ application.subjectCreatedBy }}</p>
+    </div>
+  </div>
+
+  <div class="loading" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Loading your PFE progress...</p>
+  </div>
+
+  <div class="workflow-content" *ngIf="!loading && application">
+    <!-- Workflow Steps Progress -->
+    <div class="workflow-steps">
+      <h3>Progress Steps</h3>
+      <div class="steps-container">
+        <div 
+          class="step" 
+          *ngFor="let step of workflowSteps; let i = index"
+          [class.completed]="isStepCompleted(i)"
+          [class.current]="isCurrentStep(i)"
+          [class.pending]="!isStepCompleted(i) && !isCurrentStep(i)">
+          
+          <div class="step-icon">
+            <i [class]="getStatusIcon(i)"></i>
+          </div>
+          
+          <div class="step-content">
+            <h4>{{ step.label }}</h4>
+            <p>{{ step.description }}</p>
+            
+            <!-- Step-specific content -->
+            <div class="step-details" *ngIf="isCurrentStep(i)">
+              
+              <!-- Project Upload Step -->
+              <div *ngIf="step.key === 'PROJECT_UPLOAD'" class="upload-section">
+                <div class="alert alert-info">
+                  <i class="fas fa-info-circle"></i>
+                  <strong>Action Required:</strong> Upload your project as a RAR file (max 50MB)
+                </div>
+                
+                <div class="upload-form" *ngIf="canUploadFile()">
+                  <div class="form-group">
+                    <label for="projectFile">Select Project File (RAR)</label>
+                    <input 
+                      type="file" 
+                      id="fileInput"
+                      accept=".rar"
+                      (change)="onFileSelected($event)"
+                      class="form-control">
+                  </div>
+                  
+                  <div class="form-group" *ngIf="selectedFile">
+                    <label for="description">Description (Optional)</label>
+                    <textarea 
+                      id="description"
+                      [(ngModel)]="description"
+                      class="form-control"
+                      placeholder="Add a description for your project..."
+                      rows="3"></textarea>
+                  </div>
+                  
+                  <button 
+                    (click)="uploadFile()"
+                    [disabled]="!selectedFile || uploading"
+                    class="btn btn-primary">
+                    <i class="fas fa-upload"></i>
+                    <span *ngIf="!uploading">Upload Project</span>
+                    <span *ngIf="uploading">Uploading...</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Report Upload Step -->
+              <div *ngIf="step.key === 'REPORT_UPLOAD'" class="upload-section">
+                <div class="alert alert-info">
+                  <i class="fas fa-info-circle"></i>
+                  <strong>Action Required:</strong> Upload your final report as PDF or DOCX file (max 10MB)
+                </div>
+                
+                <div class="upload-form" *ngIf="canUploadFile()">
+                  <div class="form-group">
+                    <label for="reportFile">Select Report File (PDF/DOCX)</label>
+                    <input 
+                      type="file" 
+                      id="fileInput"
+                      accept=".pdf,.doc,.docx"
+                      (change)="onFileSelected($event)"
+                      class="form-control">
+                  </div>
+                  
+                  <div class="form-group" *ngIf="selectedFile">
+                    <label for="description">Description (Optional)</label>
+                    <textarea 
+                      id="description"
+                      [(ngModel)]="description"
+                      class="form-control"
+                      placeholder="Add a description for your report..."
+                      rows="3"></textarea>
+                  </div>
+                  
+                  <button 
+                    (click)="uploadFile()"
+                    [disabled]="!selectedFile || uploading"
+                    class="btn btn-primary">
+                    <i class="fas fa-upload"></i>
+                    <span *ngIf="!uploading">Upload Report</span>
+                    <span *ngIf="uploading">Uploading...</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Review Steps -->
+              <div *ngIf="step.key === 'PROJECT_REVIEW' || step.key === 'REPORT_REVIEW' || step.key === 'APPLICATION_REVIEW'" class="review-section">
+                <div class="alert alert-warning">
+                  <i class="fas fa-clock"></i>
+                  <strong>Waiting for Review:</strong> Your consultant is reviewing your submission. You will be notified once the review is complete.
+                </div>
+              </div>
+
+              <!-- Jury Scheduling -->
+              <div *ngIf="step.key === 'JURY_SCHEDULING'" class="scheduling-section">
+                <div class="alert alert-info">
+                  <i class="fas fa-calendar"></i>
+                  <strong>Almost Done:</strong> Your consultant is scheduling your jury presentation. You will receive the date and location soon.
+                </div>
+              </div>
+
+              <!-- Completed -->
+              <div *ngIf="step.key === 'COMPLETED'" class="completion-section">
+                <div class="alert alert-success">
+                  <i class="fas fa-trophy"></i>
+                  <strong>Congratulations!</strong> Your PFE journey is complete!
+                </div>
+                
+                <div class="jury-info" *ngIf="application.juryDate">
+                  <h4>🎉 Jury Presentation Details</h4>
+                  <div class="jury-details">
+                    <p><strong>Date & Time:</strong> {{ getJuryDateFormatted() }}</p>
+                    <p *ngIf="application.juryLocation"><strong>Location:</strong> {{ application.juryLocation }}</p>
+                  </div>
+                  <div class="congratulations">
+                    <p>🎓 Your hard work has paid off! Best of luck with your presentation!</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Step connector line -->
+          <div class="step-connector" *ngIf="i < workflowSteps.length - 1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Documents Section -->
+    <div class="documents-section" *ngIf="documents.length > 0">
+      <h3>Uploaded Documents</h3>
+      <div class="documents-list">
+        <div class="document-item" *ngFor="let document of documents">
+          <div class="document-info">
+            <div class="document-icon">
+              <i class="fas fa-file" [class.fa-file-archive]="document.documentType === 'PROJECT'" 
+                 [class.fa-file-pdf]="document.documentType === 'REPORT'"></i>
+            </div>
+            <div class="document-details">
+              <h4>{{ document.originalFileName }}</h4>
+              <p>{{ document.documentType }} • {{ formatFileSize(document.fileSize) }}</p>
+              <small>Uploaded: {{ document.uploadedAt | date:'short' }}</small>
+            </div>
+          </div>
+          <div class="document-actions">
+            <button (click)="downloadDocument(document)" class="btn btn-outline">
+              <i class="fas fa-download"></i> Download
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Review Comments Section -->
+    <div class="reviews-section" *ngIf="application.projectReviewComment || application.reportReviewComment">
+      <h3>Review Comments</h3>
+      
+      <div class="review-item" *ngIf="application.projectReviewComment">
+        <h4>Project Review</h4>
+        <div class="review-content">
+          <p>{{ application.projectReviewComment }}</p>
+          <small>Reviewed: {{ application.projectReviewedAt | date:'short' }}</small>
+        </div>
+      </div>
+      
+      <div class="review-item" *ngIf="application.reportReviewComment">
+        <h4>Report Review</h4>
+        <div class="review-content">
+          <p>{{ application.reportReviewComment }}</p>
+          <small>Reviewed: {{ application.reportReviewedAt | date:'short' }}</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div class="error-state" *ngIf="!loading && !application">
+    <div class="alert alert-danger">
+      <i class="fas fa-exclamation-triangle"></i>
+      <h3>Application Not Found</h3>
+      <p>We couldn't find your PFE application. Please check the URL or contact support.</p>
+      <a routerLink="/pfe/my-applications" class="btn btn-primary">
+        <i class="fas fa-arrow-left"></i> Back to My Applications
+      </a>
+    </div>
+  </div>
+</div>
