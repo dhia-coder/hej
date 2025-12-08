@@ -28,6 +28,7 @@ services:
     ports:
       - "8090:8090"
     environment:
+      SERVER_PORT: 8090
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/learning_db1
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: root
