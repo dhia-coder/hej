@@ -1,0 +1,595 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EmailService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">EmailService.java</span></div><h1>EmailService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.entity.Course;
+import com.example.learning_service.entity.Enrollment;
+import com.example.learning_service.entity.Order;
+import com.example.learning_service.entity.User;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+<span class="nc" id="L19">@Slf4j</span>
+public class EmailService {
+
+    private final JavaMailSender mailSender;
+    
+    @Value(&quot;${app.email.from}&quot;)
+    private String fromEmail;
+    
+    @Value(&quot;${app.email.from-name}&quot;)
+    private String fromName;
+    
+    @Value(&quot;${app.base-url}&quot;)
+    private String baseUrl;
+
+    /**
+     * Send a simple text email
+     */
+    public void sendSimpleEmail(String to, String subject, String text) {
+        try {
+<span class="nc bnc" id="L38" title="All 4 branches missed.">            if (to == null || to.isEmpty()) {</span>
+<span class="nc" id="L39">                log.error(&quot;Cannot send email: recipient email is null or empty&quot;);</span>
+<span class="nc" id="L40">                return;</span>
+            }
+<span class="nc bnc" id="L42" title="All 4 branches missed.">            if (fromEmail == null || fromEmail.isEmpty()) {</span>
+<span class="nc" id="L43">                log.error(&quot;Cannot send email: sender email is null or empty (check app.email.from in application.properties)&quot;);</span>
+<span class="nc" id="L44">                return;</span>
+            }
+            
+<span class="nc" id="L47">            log.info(&quot;Sending email from: {} to: {} with subject: {}&quot;, fromEmail, to, subject);</span>
+            
+<span class="nc" id="L49">            SimpleMailMessage message = new SimpleMailMessage();</span>
+<span class="nc" id="L50">            message.setFrom(fromEmail);</span>
+<span class="nc" id="L51">            message.setTo(to);</span>
+<span class="nc" id="L52">            message.setSubject(subject);</span>
+<span class="nc" id="L53">            message.setText(text);</span>
+            
+<span class="nc" id="L55">            mailSender.send(message);</span>
+<span class="nc" id="L56">            log.info(&quot;Simple email sent successfully from: {} to: {}&quot;, fromEmail, to);</span>
+<span class="nc" id="L57">        } catch (Exception e) {</span>
+<span class="nc" id="L58">            log.error(&quot;Failed to send simple email from: {} to: {} - Error: {}&quot;, fromEmail, to, e.getMessage(), e);</span>
+            // Ne pas lancer d'exception pour ne pas bloquer le flux métier
+            // L'exception sera loggée pour debug
+<span class="nc" id="L61">        }</span>
+<span class="nc" id="L62">    }</span>
+
+    /**
+     * Send an HTML email
+     */
+    public void sendHtmlEmail(String to, String subject, String htmlContent) {
+        try {
+<span class="nc" id="L69">            MimeMessage message = mailSender.createMimeMessage();</span>
+<span class="nc" id="L70">            MimeMessageHelper helper = new MimeMessageHelper(message, true, &quot;UTF-8&quot;);</span>
+            
+<span class="nc" id="L72">            helper.setFrom(fromEmail, fromName);</span>
+<span class="nc" id="L73">            helper.setTo(to);</span>
+<span class="nc" id="L74">            helper.setSubject(subject);</span>
+<span class="nc" id="L75">            helper.setText(htmlContent, true);</span>
+            
+<span class="nc" id="L77">            mailSender.send(message);</span>
+<span class="nc" id="L78">            log.info(&quot;HTML email sent successfully to: {}&quot;, to);</span>
+<span class="nc" id="L79">        } catch (MessagingException | java.io.UnsupportedEncodingException e) {</span>
+<span class="nc" id="L80">            log.error(&quot;Failed to send HTML email to: {}&quot;, to, e);</span>
+<span class="nc" id="L81">            throw new RuntimeException(&quot;Failed to send email&quot;, e);</span>
+<span class="nc" id="L82">        }</span>
+<span class="nc" id="L83">    }</span>
+
+    // ---- Domain convenience methods ----
+    public void sendCourseCreated(Course course, User teacher) {
+<span class="nc" id="L87">        String subject = &quot;Cours créé: &quot; + course.getTitle();</span>
+<span class="nc" id="L88">        String body = &quot;Bonjour &quot; + teacher.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L89">                &quot;Votre cours '&quot; + course.getTitle() + &quot;' a été créé en statut &quot; + course.getStatus() + &quot;.\n&quot; +</span>
+                &quot;Vous pouvez continuer l'édition dans votre espace enseignant.\n\n&quot; +
+                &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L92">        sendSimpleEmail(teacher.getEmail(), subject, body);</span>
+<span class="nc" id="L93">    }</span>
+
+    public void sendOrderCompleted(Order order) {
+        try {
+<span class="nc" id="L97">            User user = order.getUser();</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">            if (user == null) {</span>
+<span class="nc" id="L99">                log.error(&quot;Cannot send order completion email: user is null for order {}&quot;, order.getId());</span>
+<span class="nc" id="L100">                return;</span>
+            }
+<span class="nc" id="L102">            log.info(&quot;Sending order completion email to: {} for order: {}&quot;, user.getEmail(), order.getOrderNumber());</span>
+<span class="nc" id="L103">            String subject = &quot;Commande confirmée: &quot; + order.getOrderNumber();</span>
+<span class="nc" id="L104">            String body = &quot;Bonjour &quot; + user.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L105">                    &quot;Votre paiement a été confirmé. Montant: &quot; + order.getTotalAmount() + &quot;.\n&quot; +</span>
+                    &quot;Les accès à vos cours ont été activés.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L108">            sendSimpleEmail(user.getEmail(), subject, body);</span>
+<span class="nc" id="L109">        } catch (Exception e) {</span>
+<span class="nc" id="L110">            log.error(&quot;Error in sendOrderCompleted for order {}: {}&quot;, order.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L111">        }</span>
+<span class="nc" id="L112">    }</span>
+
+    public void sendEnrollmentConfirmed(Enrollment enrollment) {
+<span class="nc" id="L115">        User user = enrollment.getStudent();</span>
+<span class="nc" id="L116">        Course course = enrollment.getCourse();</span>
+<span class="nc" id="L117">        String subject = &quot;Inscription confirmée: &quot; + course.getTitle();</span>
+<span class="nc" id="L118">        String body = &quot;Bonjour &quot; + user.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L119">                &quot;Vous êtes inscrit au cours '&quot; + course.getTitle() + &quot;'.\n&quot; +</span>
+                &quot;Bon apprentissage !\n\n&quot; +
+                &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L122">        sendSimpleEmail(user.getEmail(), subject, body);</span>
+<span class="nc" id="L123">    }</span>
+
+    /**
+     * Send PFE acceptance notification (exact same logic as sendOrderCompleted)
+     */
+    public void sendPFEAcceptance(com.example.learning_service.entity.Application application) {
+        try {
+<span class="nc" id="L130">            com.example.learning_service.entity.User user = application.getStudent();</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">            if (user == null) {</span>
+<span class="nc" id="L132">                log.error(&quot;Cannot send PFE acceptance email: student is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L133">                return;</span>
+            }
+<span class="nc" id="L135">            com.example.learning_service.entity.PFESubject subject = application.getSubject();</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">            if (subject == null) {</span>
+<span class="nc" id="L137">                log.error(&quot;Cannot send PFE acceptance email: subject is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L138">                return;</span>
+            }
+<span class="nc" id="L140">            String subjectStr = &quot;Candidature PFE acceptée: &quot; + subject.getTitle();</span>
+<span class="nc" id="L141">            String body = &quot;Bonjour &quot; + user.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L142">                    &quot;Votre candidature au PFE '&quot; + subject.getTitle() + &quot;' a été acceptée.\n&quot; +</span>
+                    &quot;Vous pouvez maintenant commencer votre projet de fin d'études.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L145">            sendSimpleEmail(user.getEmail(), subjectStr, body);</span>
+<span class="nc" id="L146">        } catch (Exception e) {</span>
+<span class="nc" id="L147">            log.error(&quot;Error in sendPFEAcceptance for application {}: {}&quot;, application.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L148">        }</span>
+<span class="nc" id="L149">    }</span>
+
+    /**
+     * Send PFE rejection notification (same format)
+     */
+    public void sendPFERejection(com.example.learning_service.entity.Application application) {
+        try {
+<span class="nc" id="L156">            com.example.learning_service.entity.User user = application.getStudent();</span>
+<span class="nc bnc" id="L157" title="All 2 branches missed.">            if (user == null) {</span>
+<span class="nc" id="L158">                log.error(&quot;Cannot send PFE rejection email: student is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L159">                return;</span>
+            }
+<span class="nc" id="L161">            com.example.learning_service.entity.PFESubject subject = application.getSubject();</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">            if (subject == null) {</span>
+<span class="nc" id="L163">                log.error(&quot;Cannot send PFE rejection email: subject is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L164">                return;</span>
+            }
+<span class="nc" id="L166">            String subjectStr = &quot;Candidature PFE: &quot; + subject.getTitle();</span>
+<span class="nc" id="L167">            String body = &quot;Bonjour &quot; + user.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L168">                    &quot;Votre candidature au PFE '&quot; + subject.getTitle() + &quot;' n'a pas été retenue.\n&quot; +</span>
+                    &quot;Merci pour votre intérêt.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L171">            sendSimpleEmail(user.getEmail(), subjectStr, body);</span>
+<span class="nc" id="L172">        } catch (Exception e) {</span>
+<span class="nc" id="L173">            log.error(&quot;Error in sendPFERejection for application {}: {}&quot;, application.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L174">        }</span>
+<span class="nc" id="L175">    }</span>
+
+    /**
+     * Send PFE completion success notification (exact same logic as sendOrderCompleted)
+     */
+    public void sendPFECompletion(com.example.learning_service.entity.Application application, String grade) {
+        try {
+<span class="nc" id="L182">            com.example.learning_service.entity.User user = application.getStudent();</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">            if (user == null) {</span>
+<span class="nc" id="L184">                log.error(&quot;Cannot send PFE completion email: student is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L185">                return;</span>
+            }
+<span class="nc" id="L187">            com.example.learning_service.entity.PFESubject subject = application.getSubject();</span>
+<span class="nc bnc" id="L188" title="All 2 branches missed.">            if (subject == null) {</span>
+<span class="nc" id="L189">                log.error(&quot;Cannot send PFE completion email: subject is null for application {}&quot;, application.getId());</span>
+<span class="nc" id="L190">                return;</span>
+            }
+<span class="nc" id="L192">            String subjectStr = &quot;PFE complété avec succès: &quot; + subject.getTitle();</span>
+<span class="nc" id="L193">            String body = &quot;Bonjour &quot; + user.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L194">                    &quot;Votre PFE '&quot; + subject.getTitle() + &quot;' a été complété avec succès.&quot; +</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">                    (grade != null ? &quot;\nNote obtenue: &quot; + grade + &quot;.&quot; : &quot;&quot;) +</span>
+                    &quot;\nVous pouvez consulter tous les détails dans la plateforme.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L198">            sendSimpleEmail(user.getEmail(), subjectStr, body);</span>
+<span class="nc" id="L199">        } catch (Exception e) {</span>
+<span class="nc" id="L200">            log.error(&quot;Error in sendPFECompletion for application {}: {}&quot;, application.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L201">        }</span>
+<span class="nc" id="L202">    }</span>
+
+    /**
+     * Send blog comment notification email
+     */
+    public void sendBlogCommentNotification(String recipientEmail, String recipientName, 
+                                          String commenterName, String blogTitle, 
+                                          String commentText, Long blogId) {
+        try {
+<span class="nc" id="L211">            String subject = &quot;New comment on your blog: &quot; + blogTitle;</span>
+<span class="nc" id="L212">            String htmlContent = createBlogCommentEmailTemplate(</span>
+                recipientName, commenterName, blogTitle, commentText, blogId
+            );
+            
+<span class="nc" id="L216">            sendHtmlEmail(recipientEmail, subject, htmlContent);</span>
+<span class="nc" id="L217">            log.info(&quot;Blog comment notification sent to: {}&quot;, recipientEmail);</span>
+<span class="nc" id="L218">        } catch (Exception e) {</span>
+<span class="nc" id="L219">            log.error(&quot;Failed to send blog comment notification to: {}&quot;, recipientEmail, e);</span>
+<span class="nc" id="L220">        }</span>
+<span class="nc" id="L221">    }</span>
+
+    /**
+     * Send course enrollment notification email
+     */
+    public void sendCourseEnrollmentNotification(String recipientEmail, String recipientName, 
+                                               String courseName, Long courseId) {
+        try {
+<span class="nc" id="L229">            String subject = &quot;Welcome to &quot; + courseName + &quot;!&quot;;</span>
+<span class="nc" id="L230">            String htmlContent = createCourseEnrollmentEmailTemplate(</span>
+                recipientName, courseName, courseId
+            );
+            
+<span class="nc" id="L234">            sendHtmlEmail(recipientEmail, subject, htmlContent);</span>
+<span class="nc" id="L235">            log.info(&quot;Course enrollment notification sent to: {}&quot;, recipientEmail);</span>
+<span class="nc" id="L236">        } catch (Exception e) {</span>
+<span class="nc" id="L237">            log.error(&quot;Failed to send course enrollment notification to: {}&quot;, recipientEmail, e);</span>
+<span class="nc" id="L238">        }</span>
+<span class="nc" id="L239">    }</span>
+
+    /**
+     * Send PFE application notification email
+     */
+    public void sendPFEApplicationNotification(String recipientEmail, String recipientName, 
+                                             String applicantName, String pfeTitle, Long pfeId) {
+        try {
+<span class="nc" id="L247">            String subject = &quot;New application for your PFE project: &quot; + pfeTitle;</span>
+<span class="nc" id="L248">            String htmlContent = createPFEApplicationEmailTemplate(</span>
+                recipientName, applicantName, pfeTitle, pfeId
+            );
+            
+<span class="nc" id="L252">            sendHtmlEmail(recipientEmail, subject, htmlContent);</span>
+<span class="nc" id="L253">            log.info(&quot;PFE application notification sent to: {}&quot;, recipientEmail);</span>
+<span class="nc" id="L254">        } catch (Exception e) {</span>
+<span class="nc" id="L255">            log.error(&quot;Failed to send PFE application notification to: {}&quot;, recipientEmail, e);</span>
+<span class="nc" id="L256">        }</span>
+<span class="nc" id="L257">    }</span>
+
+    /**
+     * Create HTML template for blog comment notification
+     */
+    private String createBlogCommentEmailTemplate(String recipientName, String commenterName, 
+                                                 String blogTitle, String commentText, Long blogId) {
+<span class="nc" id="L264">        return String.format(&quot;&quot;&quot;</span>
+            &lt;!DOCTYPE html&gt;
+            &lt;html&gt;
+            &lt;head&gt;
+                &lt;meta charset=&quot;UTF-8&quot;&gt;
+                &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+                &lt;title&gt;New Comment Notification&lt;/title&gt;
+                &lt;style&gt;
+                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                    .header { background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+                    .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                    .comment-box { background: white; padding: 20px; border-left: 4px solid #667eea; margin: 20px 0; border-radius: 5px; }
+                    .button { display: inline-block; background: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                    .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+                &lt;/style&gt;
+            &lt;/head&gt;
+            &lt;body&gt;
+                &lt;div class=&quot;header&quot;&gt;
+                    &lt;h1&gt;💬 New Comment on Your Blog&lt;/h1&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;content&quot;&gt;
+                    &lt;p&gt;Hi &lt;strong&gt;%s&lt;/strong&gt;,&lt;/p&gt;
+                    &lt;p&gt;&lt;strong&gt;%s&lt;/strong&gt; just commented on your blog post &quot;&lt;strong&gt;%s&lt;/strong&gt;&quot;:&lt;/p&gt;
+                    
+                    &lt;div class=&quot;comment-box&quot;&gt;
+                        &lt;p&gt;&lt;em&gt;&quot;%s&quot;&lt;/em&gt;&lt;/p&gt;
+                    &lt;/div&gt;
+                    
+                    &lt;p&gt;Click the button below to view the full comment and reply:&lt;/p&gt;
+                    &lt;a href=&quot;%s/blogs/%d&quot; class=&quot;button&quot;&gt;View Comment&lt;/a&gt;
+                    
+                    &lt;p&gt;Thank you for being part of our learning community!&lt;/p&gt;
+                    
+                    &lt;div class=&quot;footer&quot;&gt;
+                        &lt;p&gt;Best regards,&lt;br&gt;The Coding Factory Team&lt;/p&gt;
+                        &lt;p&gt;&lt;small&gt;This is an automated notification. Please do not reply to this email.&lt;/small&gt;&lt;/p&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            &lt;/body&gt;
+            &lt;/html&gt;
+            &quot;&quot;&quot;, 
+            recipientName, commenterName, blogTitle, 
+<span class="nc bnc" id="L306" title="All 2 branches missed.">            commentText.length() &gt; 150 ? commentText.substring(0, 150) + &quot;...&quot; : commentText,</span>
+            baseUrl, blogId
+        );
+    }
+
+    /**
+     * Create HTML template for course enrollment notification
+     */
+    private String createCourseEnrollmentEmailTemplate(String recipientName, String courseName, Long courseId) {
+<span class="nc" id="L315">        return String.format(&quot;&quot;&quot;</span>
+            &lt;!DOCTYPE html&gt;
+            &lt;html&gt;
+            &lt;head&gt;
+                &lt;meta charset=&quot;UTF-8&quot;&gt;
+                &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+                &lt;title&gt;Course Enrollment Confirmation&lt;/title&gt;
+                &lt;style&gt;
+                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                    .header { background: linear-gradient(135deg, #10b981 0%%, #059669 100%%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+                    .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                    .button { display: inline-block; background: #10b981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                    .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+                &lt;/style&gt;
+            &lt;/head&gt;
+            &lt;body&gt;
+                &lt;div class=&quot;header&quot;&gt;
+                    &lt;h1&gt;🎓 Welcome to Your New Course!&lt;/h1&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;content&quot;&gt;
+                    &lt;p&gt;Hi &lt;strong&gt;%s&lt;/strong&gt;,&lt;/p&gt;
+                    &lt;p&gt;Congratulations! You have successfully enrolled in &quot;&lt;strong&gt;%s&lt;/strong&gt;&quot;.&lt;/p&gt;
+                    
+                    &lt;p&gt;You can now access all course materials, lessons, and start your learning journey.&lt;/p&gt;
+                    
+                    &lt;a href=&quot;%s/courses/%d&quot; class=&quot;button&quot;&gt;Start Learning&lt;/a&gt;
+                    
+                    &lt;p&gt;Happy learning!&lt;/p&gt;
+                    
+                    &lt;div class=&quot;footer&quot;&gt;
+                        &lt;p&gt;Best regards,&lt;br&gt;The Coding Factory Team&lt;/p&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            &lt;/body&gt;
+            &lt;/html&gt;
+            &quot;&quot;&quot;, 
+            recipientName, courseName, baseUrl, courseId
+        );
+    }
+
+    /**
+     * Create HTML template for PFE application notification
+     */
+    private String createPFEApplicationEmailTemplate(String recipientName, String applicantName, 
+                                                   String pfeTitle, Long pfeId) {
+<span class="nc" id="L360">        return String.format(&quot;&quot;&quot;</span>
+            &lt;!DOCTYPE html&gt;
+            &lt;html&gt;
+            &lt;head&gt;
+                &lt;meta charset=&quot;UTF-8&quot;&gt;
+                &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+                &lt;title&gt;New PFE Application&lt;/title&gt;
+                &lt;style&gt;
+                    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                    .header { background: linear-gradient(135deg, #f59e0b 0%%, #d97706 100%%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+                    .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                    .button { display: inline-block; background: #f59e0b; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                    .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+                &lt;/style&gt;
+            &lt;/head&gt;
+            &lt;body&gt;
+                &lt;div class=&quot;header&quot;&gt;
+                    &lt;h1&gt;📋 New PFE Application&lt;/h1&gt;
+                &lt;/div&gt;
+                &lt;div class=&quot;content&quot;&gt;
+                    &lt;p&gt;Hi &lt;strong&gt;%s&lt;/strong&gt;,&lt;/p&gt;
+                    &lt;p&gt;&lt;strong&gt;%s&lt;/strong&gt; has applied for your PFE project &quot;&lt;strong&gt;%s&lt;/strong&gt;&quot;.&lt;/p&gt;
+                    
+                    &lt;p&gt;Please review the application and respond to the candidate.&lt;/p&gt;
+                    
+                    &lt;a href=&quot;%s/pfe/%d&quot; class=&quot;button&quot;&gt;Review Application&lt;/a&gt;
+                    
+                    &lt;div class=&quot;footer&quot;&gt;
+                        &lt;p&gt;Best regards,&lt;br&gt;The Coding Factory Team&lt;/p&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            &lt;/body&gt;
+            &lt;/html&gt;
+            &quot;&quot;&quot;, 
+            recipientName, applicantName, pfeTitle, baseUrl, pfeId
+        );
+    }
+
+    /**
+     * Test email functionality
+     */
+    public void sendTestEmail(String to) {
+        try {
+<span class="nc" id="L403">            String subject = &quot;Test Email from Coding Factory&quot;;</span>
+<span class="nc" id="L404">            String htmlContent = String.format(&quot;&quot;&quot;</span>
+                &lt;!DOCTYPE html&gt;
+                &lt;html&gt;
+                &lt;head&gt;
+                    &lt;meta charset=&quot;UTF-8&quot;&gt;
+                    &lt;title&gt;Test Email&lt;/title&gt;
+                    &lt;style&gt;
+                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                        .header { background: #667eea; color: white; padding: 20px; text-align: center; border-radius: 10px; }
+                    &lt;/style&gt;
+                &lt;/head&gt;
+                &lt;body&gt;
+                    &lt;div class=&quot;header&quot;&gt;
+                        &lt;h1&gt;✅ Email Configuration Test&lt;/h1&gt;
+                    &lt;/div&gt;
+                    &lt;div style=&quot;padding: 20px;&quot;&gt;
+                        &lt;p&gt;This is a test email to verify that the SMTP configuration is working correctly.&lt;/p&gt;
+                        &lt;p&gt;If you received this email, the Gmail SMTP integration is working properly!&lt;/p&gt;
+                        &lt;p&gt;&lt;strong&gt;Timestamp:&lt;/strong&gt; %s&lt;/p&gt;
+                    &lt;/div&gt;
+                &lt;/body&gt;
+                &lt;/html&gt;
+<span class="nc" id="L426">                &quot;&quot;&quot;, java.time.LocalDateTime.now());</span>
+            
+<span class="nc" id="L428">            sendHtmlEmail(to, subject, htmlContent);</span>
+<span class="nc" id="L429">            log.info(&quot;Test email sent successfully to: {}&quot;, to);</span>
+<span class="nc" id="L430">        } catch (Exception e) {</span>
+<span class="nc" id="L431">            log.error(&quot;Failed to send test email to: {}&quot;, to, e);</span>
+<span class="nc" id="L432">            throw new RuntimeException(&quot;Failed to send test email&quot;, e);</span>
+<span class="nc" id="L433">        }</span>
+<span class="nc" id="L434">    }</span>
+
+    /**
+     * Send PFE acceptance notification to candidate
+     */
+    public void sendPFEAcceptanceNotification(String recipientEmail, String recipientName, 
+                                             String pfeTitle, Long pfeId) {
+        try {
+<span class="nc" id="L442">            String subject = &quot;Félicitations ! Votre candidature PFE a été acceptée&quot;;</span>
+<span class="nc" id="L443">            String htmlContent = String.format(&quot;&quot;&quot;</span>
+                &lt;!DOCTYPE html&gt;
+                &lt;html&gt;
+                &lt;head&gt;
+                    &lt;meta charset=&quot;UTF-8&quot;&gt;
+                    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+                    &lt;title&gt;PFE Accepted&lt;/title&gt;
+                    &lt;style&gt;
+                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                        .header { background: linear-gradient(135deg, #10b981 0%%, #059669 100%%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+                        .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                        .button { display: inline-block; background: #10b981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                        .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+                    &lt;/style&gt;
+                &lt;/head&gt;
+                &lt;body&gt;
+                    &lt;div class=&quot;header&quot;&gt;
+                        &lt;h1&gt;🎉 Félicitations !&lt;/h1&gt;
+                    &lt;/div&gt;
+                    &lt;div class=&quot;content&quot;&gt;
+                        &lt;p&gt;Bonjour &lt;strong&gt;%s&lt;/strong&gt;,&lt;/p&gt;
+                        &lt;p&gt;Nous avons le plaisir de vous informer que &lt;strong&gt;votre candidature au PFE &quot;&lt;strong&gt;%s&lt;/strong&gt;&quot; a été acceptée&lt;/strong&gt; !&lt;/p&gt;
+                        &lt;p&gt;Vous pouvez maintenant commencer votre projet de fin d'études.&lt;/p&gt;
+                        &lt;p&gt;Rendez-vous dans la plateforme pour télécharger les documents nécessaires et commencer votre travail.&lt;/p&gt;
+                        &lt;a href=&quot;%s/pfe/%d&quot; class=&quot;button&quot;&gt;Accéder au PFE&lt;/a&gt;
+                        &lt;p&gt;Bon courage pour votre projet !&lt;/p&gt;
+                        &lt;div class=&quot;footer&quot;&gt;
+                            &lt;p&gt;Meilleures salutations,&lt;br&gt;L'équipe Coding Factory&lt;/p&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                &lt;/body&gt;
+                &lt;/html&gt;
+                &quot;&quot;&quot;, recipientName, pfeTitle, baseUrl, pfeId);
+            
+<span class="nc" id="L477">            sendHtmlEmail(recipientEmail, subject, htmlContent);</span>
+<span class="nc" id="L478">            log.info(&quot;PFE acceptance notification sent to: {}&quot;, recipientEmail);</span>
+<span class="nc" id="L479">        } catch (Exception e) {</span>
+<span class="nc" id="L480">            log.error(&quot;Failed to send PFE acceptance notification to: {}&quot;, recipientEmail, e);</span>
+<span class="nc" id="L481">        }</span>
+<span class="nc" id="L482">    }</span>
+
+    /**
+     * Send PFE completion success message to candidate
+     */
+    public void sendPFECompletionSuccess(String recipientEmail, String recipientName, 
+                                        String pfeTitle, String grade, Long pfeId) {
+        try {
+<span class="nc" id="L490">            String subject = &quot;🎓 Félicitations ! Votre PFE est complété avec succès&quot;;</span>
+<span class="nc" id="L491">            String htmlContent = String.format(&quot;&quot;&quot;</span>
+                &lt;!DOCTYPE html&gt;
+                &lt;html&gt;
+                &lt;head&gt;
+                    &lt;meta charset=&quot;UTF-8&quot;&gt;
+                    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+                    &lt;title&gt;PFE Completed&lt;/title&gt;
+                    &lt;style&gt;
+                        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+                        .header { background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+                        .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+                        .success-box { background: white; padding: 20px; border-left: 4px solid #10b981; margin: 20px 0; border-radius: 5px; }
+                        .button { display: inline-block; background: #667eea; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                        .footer { text-align: center; margin-top: 30px; color: #666; font-size: 14px; }
+                    &lt;/style&gt;
+                &lt;/head&gt;
+                &lt;body&gt;
+                    &lt;div class=&quot;header&quot;&gt;
+                        &lt;h1&gt;🎓 Félicitations !&lt;/h1&gt;
+                    &lt;/div&gt;
+                    &lt;div class=&quot;content&quot;&gt;
+                        &lt;p&gt;Bonjour &lt;strong&gt;%s&lt;/strong&gt;,&lt;/p&gt;
+                        &lt;div class=&quot;success-box&quot;&gt;
+                            &lt;p style=&quot;font-size: 18px; font-weight: bold; color: #10b981;&quot;&gt;✅ Toutes les étapes de votre PFE ont été complétées avec succès !&lt;/p&gt;
+                            &lt;p&gt;Votre projet &quot;&lt;strong&gt;%s&lt;/strong&gt;&quot; a été évalué et complété.&lt;/p&gt;
+                            %s
+                        &lt;/div&gt;
+                        &lt;p&gt;Vous pouvez consulter tous les détails et les résultats dans la plateforme.&lt;/p&gt;
+                        &lt;a href=&quot;%s/pfe/%d&quot; class=&quot;button&quot;&gt;Voir les détails&lt;/a&gt;
+                        &lt;p&gt;Félicitations pour ce travail remarquable !&lt;/p&gt;
+                        &lt;div class=&quot;footer&quot;&gt;
+                            &lt;p&gt;Meilleures salutations,&lt;br&gt;L'équipe Coding Factory&lt;/p&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                &lt;/body&gt;
+                &lt;/html&gt;
+                &quot;&quot;&quot;, recipientName, pfeTitle, 
+<span class="nc bnc" id="L528" title="All 2 branches missed.">                grade != null ? &quot;&lt;p&gt;&lt;strong&gt;Note obtenue : &quot; + grade + &quot;&lt;/strong&gt;&lt;/p&gt;&quot; : &quot;&quot;,</span>
+                baseUrl, pfeId);
+            
+<span class="nc" id="L531">            sendHtmlEmail(recipientEmail, subject, htmlContent);</span>
+<span class="nc" id="L532">            log.info(&quot;PFE completion success email sent to: {}&quot;, recipientEmail);</span>
+<span class="nc" id="L533">        } catch (Exception e) {</span>
+<span class="nc" id="L534">            log.error(&quot;Failed to send PFE completion success email to: {}&quot;, recipientEmail, e);</span>
+<span class="nc" id="L535">        }</span>
+<span class="nc" id="L536">    }</span>
+
+    /**
+     * Send complaint notification to teacher
+     */
+    public void sendComplaintNotification(com.example.learning_service.entity.Complaint complaint) {
+        try {
+<span class="nc" id="L543">            User teacher = complaint.getTeacher();</span>
+<span class="nc" id="L544">            User student = complaint.getStudent();</span>
+<span class="nc" id="L545">            Course course = complaint.getCourse();</span>
+            
+<span class="nc bnc" id="L547" title="All 6 branches missed.">            if (teacher == null || student == null || course == null) {</span>
+<span class="nc" id="L548">                log.error(&quot;Cannot send complaint notification: missing data for complaint {}&quot;, complaint.getId());</span>
+<span class="nc" id="L549">                return;</span>
+            }
+            
+<span class="nc" id="L552">            String subject = &quot;New Complaint/Report: &quot; + complaint.getSubject();</span>
+<span class="nc" id="L553">            String body = &quot;Bonjour &quot; + teacher.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L554">                    &quot;Vous avez reçu une réclamation/rapport concernant votre cours '&quot; + course.getTitle() + &quot;'.\n\n&quot; +</span>
+<span class="nc" id="L555">                    &quot;Étudiant: &quot; + student.getFirstName() + &quot; &quot; + student.getLastName() + &quot; (&quot; + student.getEmail() + &quot;)\n&quot; +</span>
+<span class="nc" id="L556">                    &quot;Sujet: &quot; + complaint.getSubject() + &quot;\n\n&quot; +</span>
+<span class="nc" id="L557">                    &quot;Message:\n&quot; + complaint.getMessage() + &quot;\n\n&quot; +</span>
+                    &quot;Vous pouvez répondre à cette réclamation depuis votre espace enseignant.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L560">            sendSimpleEmail(teacher.getEmail(), subject, body);</span>
+<span class="nc" id="L561">            log.info(&quot;Complaint notification sent to teacher: {} for complaint: {}&quot;, teacher.getEmail(), complaint.getId());</span>
+<span class="nc" id="L562">        } catch (Exception e) {</span>
+<span class="nc" id="L563">            log.error(&quot;Error sending complaint notification for complaint {}: {}&quot;, complaint.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L564">        }</span>
+<span class="nc" id="L565">    }</span>
+
+    /**
+     * Send complaint response notification to student
+     */
+    public void sendComplaintResponse(com.example.learning_service.entity.Complaint complaint) {
+        try {
+<span class="nc" id="L572">            User student = complaint.getStudent();</span>
+<span class="nc" id="L573">            User teacher = complaint.getTeacher();</span>
+<span class="nc" id="L574">            Course course = complaint.getCourse();</span>
+            
+<span class="nc bnc" id="L576" title="All 6 branches missed.">            if (student == null || teacher == null || course == null) {</span>
+<span class="nc" id="L577">                log.error(&quot;Cannot send complaint response: missing data for complaint {}&quot;, complaint.getId());</span>
+<span class="nc" id="L578">                return;</span>
+            }
+            
+<span class="nc" id="L581">            String subject = &quot;Response to your complaint: &quot; + complaint.getSubject();</span>
+<span class="nc" id="L582">            String body = &quot;Bonjour &quot; + student.getFirstName() + &quot;,\n\n&quot; +</span>
+<span class="nc" id="L583">                    &quot;Le professeur &quot; + teacher.getFirstName() + &quot; &quot; + teacher.getLastName() +</span>
+<span class="nc" id="L584">                    &quot; a répondu à votre réclamation concernant le cours '&quot; + course.getTitle() + &quot;'.\n\n&quot; +</span>
+<span class="nc bnc" id="L585" title="All 2 branches missed.">                    &quot;Réponse:\n&quot; + (complaint.getResponse() != null ? complaint.getResponse() : &quot;Aucune réponse disponible&quot;) + &quot;\n\n&quot; +</span>
+                    &quot;Vous pouvez consulter tous les détails dans votre espace étudiant.\n\n&quot; +
+                    &quot;— Plateforme Coding Factory&quot;;
+<span class="nc" id="L588">            sendSimpleEmail(student.getEmail(), subject, body);</span>
+<span class="nc" id="L589">            log.info(&quot;Complaint response sent to student: {} for complaint: {}&quot;, student.getEmail(), complaint.getId());</span>
+<span class="nc" id="L590">        } catch (Exception e) {</span>
+<span class="nc" id="L591">            log.error(&quot;Error sending complaint response for complaint {}: {}&quot;, complaint.getId(), e.getMessage(), e);</span>
+<span class="nc" id="L592">        }</span>
+<span class="nc" id="L593">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

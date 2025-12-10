@@ -1,0 +1,7 @@
+com/example/learning_service/entity/CourseEntityTest.class
+com/example/learning_service/entity/CourseDefaultsTest.class
+com/example/learning_service/entity/RoleEntityTest.class
+com/example/learning_service/entity/UserEntityTest.class
+com/example/learning_service/entity/UserDefaultsTest.class
+com/example/learning_service/entity/EnrollmentEntityTest.class
+com/example/learning_service/entity/OrderEntityTest.class

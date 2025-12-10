@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConsultingController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">ConsultingController.java</span></div><h1>ConsultingController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.ConsultingRequestDto;
+import com.example.learning_service.dto.CreateConsultingRequest;
+import com.example.learning_service.dto.UpdateConsultingRequest;
+import com.example.learning_service.entity.ConsultingRequest;
+import com.example.learning_service.service.ConsultingService;
+import com.example.learning_service.service.AuthService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/consulting&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class ConsultingController {
+    
+    private final ConsultingService consultingService;
+    private final AuthService authService;
+    
+    @PostMapping(&quot;/request&quot;)
+    public ResponseEntity&lt;ConsultingRequestDto&gt; createRequest(@Valid @RequestBody CreateConsultingRequest request) {
+        try {
+<span class="nc" id="L29">            Long userId = authService.getCurrentUserId();</span>
+<span class="nc" id="L30">            ConsultingRequestDto response = consultingService.createRequest(request, userId);</span>
+<span class="nc" id="L31">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L32">        } catch (Exception e) {</span>
+<span class="nc" id="L33">            e.printStackTrace();</span>
+<span class="nc" id="L34">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/requests&quot;)
+    public ResponseEntity&lt;List&lt;ConsultingRequestDto&gt;&gt; getAllRequests() {
+        try {
+<span class="nc" id="L41">            Long userId = authService.getCurrentUserId();</span>
+<span class="nc" id="L42">            List&lt;ConsultingRequestDto&gt; requests = consultingService.getRequestsByUser(userId);</span>
+<span class="nc" id="L43">            return ResponseEntity.ok(requests);</span>
+<span class="nc" id="L44">        } catch (Exception e) {</span>
+<span class="nc" id="L45">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/request/{id}&quot;)
+    public ResponseEntity&lt;ConsultingRequestDto&gt; getRequestById(@PathVariable Long id) {
+        try {
+<span class="nc" id="L52">            ConsultingRequestDto request = consultingService.getRequestById(id);</span>
+<span class="nc" id="L53">            return ResponseEntity.ok(request);</span>
+<span class="nc" id="L54">        } catch (Exception e) {</span>
+<span class="nc" id="L55">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+    
+    // Admin/Consultant endpoints - ADMIN and CONSULTANT can access all requests
+    @GetMapping(&quot;/admin/all&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'CONSULTANT')&quot;)
+    public ResponseEntity&lt;List&lt;ConsultingRequestDto&gt;&gt; getAllRequestsAdmin() {
+        try {
+<span class="nc" id="L64">            List&lt;ConsultingRequestDto&gt; requests = consultingService.getAllRequests();</span>
+<span class="nc" id="L65">            return ResponseEntity.ok(requests);</span>
+<span class="nc" id="L66">        } catch (Exception e) {</span>
+<span class="nc" id="L67">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/admin/status/{status}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'CONSULTANT')&quot;)
+    public ResponseEntity&lt;List&lt;ConsultingRequestDto&gt;&gt; getRequestsByStatus(
+            @PathVariable ConsultingRequest.ConsultingStatus status) {
+        try {
+<span class="nc" id="L76">            List&lt;ConsultingRequestDto&gt; requests = consultingService.getRequestsByStatus(status);</span>
+<span class="nc" id="L77">            return ResponseEntity.ok(requests);</span>
+<span class="nc" id="L78">        } catch (Exception e) {</span>
+<span class="nc" id="L79">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    // Consultant endpoint - Get requests assigned to current consultant
+    @GetMapping(&quot;/consultant/assigned&quot;)
+    @PreAuthorize(&quot;hasRole('CONSULTANT')&quot;)
+    public ResponseEntity&lt;List&lt;ConsultingRequestDto&gt;&gt; getAssignedRequests() {
+        try {
+<span class="nc" id="L88">            Long userId = authService.getCurrentUserId();</span>
+<span class="nc" id="L89">            List&lt;ConsultingRequestDto&gt; requests = consultingService.getRequestsAssignedToConsultant(userId);</span>
+<span class="nc" id="L90">            return ResponseEntity.ok(requests);</span>
+<span class="nc" id="L91">        } catch (Exception e) {</span>
+<span class="nc" id="L92">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @PutMapping(&quot;/admin/request/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'CONSULTANT')&quot;)
+    public ResponseEntity&lt;ConsultingRequestDto&gt; updateRequest(
+            @PathVariable Long id,
+            @RequestBody UpdateConsultingRequest request) {
+        try {
+<span class="nc" id="L102">            ConsultingRequestDto updated = consultingService.updateRequest(id, request);</span>
+<span class="nc" id="L103">            return ResponseEntity.ok(updated);</span>
+<span class="nc" id="L104">        } catch (Exception e) {</span>
+<span class="nc" id="L105">            e.printStackTrace();</span>
+<span class="nc" id="L106">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

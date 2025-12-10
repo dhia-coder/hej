@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OrderController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">OrderController.java</span></div><h1>OrderController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.OrderDto;
+import com.example.learning_service.dto.PaymentIntentResponse;
+import com.example.learning_service.dto.CreatePaymentIntentRequest;
+import com.example.learning_service.dto.ConfirmPaymentRequest;
+import com.example.learning_service.entity.Order;
+import com.example.learning_service.entity.Payment;
+import com.example.learning_service.security.JwtTokenProvider;
+import com.example.learning_service.service.OrderService;
+import com.example.learning_service.service.StripeService;
+import com.stripe.model.PaymentIntent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/orders&quot;)
+@CrossOrigin(origins = &quot;*&quot;)
+<span class="nc" id="L24">public class OrderController {</span>
+
+    @Autowired
+    private OrderService orderService;
+
+    @Autowired
+    private StripeService stripeService;
+
+    @Autowired
+    private JwtTokenProvider tokenProvider;
+
+    private Long getUserIdFromRequest(HttpServletRequest request) {
+<span class="nc" id="L36">        String token = request.getHeader(&quot;Authorization&quot;);</span>
+<span class="nc bnc" id="L37" title="All 4 branches missed.">        if (token != null &amp;&amp; token.startsWith(&quot;Bearer &quot;)) {</span>
+<span class="nc" id="L38">            token = token.substring(7);</span>
+<span class="nc" id="L39">            return tokenProvider.getUserIdFromToken(token);</span>
+        }
+<span class="nc" id="L41">        return null;</span>
+    }
+
+    @PostMapping(&quot;/create&quot;)
+    public ResponseEntity&lt;?&gt; createOrder(HttpServletRequest request) {
+<span class="nc" id="L46">        Long userId = getUserIdFromRequest(request);</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L48">            return ResponseEntity.status(401).build();</span>
+        }
+        try {
+<span class="nc" id="L51">            OrderDto order = orderService.createOrderFromCart(userId);</span>
+<span class="nc" id="L52">            return ResponseEntity.ok(order);</span>
+<span class="nc" id="L53">        } catch (Exception e) {</span>
+<span class="nc" id="L54">            e.printStackTrace();</span>
+<span class="nc bnc" id="L55" title="All 2 branches missed.">            String errorMessage = e.getMessage() != null ? e.getMessage() : &quot;Unknown error occurred&quot;;</span>
+<span class="nc" id="L56">            System.err.println(&quot;Error creating order: &quot; + errorMessage);</span>
+<span class="nc" id="L57">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, errorMessage));</span>
+        }
+    }
+
+    @GetMapping
+    public ResponseEntity&lt;List&lt;OrderDto&gt;&gt; getMyOrders(HttpServletRequest request) {
+<span class="nc" id="L63">        Long userId = getUserIdFromRequest(request);</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L65">            return ResponseEntity.status(401).build();</span>
+        }
+        try {
+<span class="nc" id="L68">            List&lt;OrderDto&gt; orders = orderService.getOrdersByUserId(userId);</span>
+<span class="nc" id="L69">            return ResponseEntity.ok(orders);</span>
+<span class="nc" id="L70">        } catch (Exception e) {</span>
+<span class="nc" id="L71">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/{orderId}&quot;)
+    public ResponseEntity&lt;OrderDto&gt; getOrder(@PathVariable Long orderId, HttpServletRequest request) {
+<span class="nc" id="L77">        Long userId = getUserIdFromRequest(request);</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L79">            return ResponseEntity.status(401).build();</span>
+        }
+        try {
+<span class="nc" id="L82">            OrderDto order = orderService.getOrderById(orderId);</span>
+<span class="nc" id="L83">            return ResponseEntity.ok(order);</span>
+<span class="nc" id="L84">        } catch (Exception e) {</span>
+<span class="nc" id="L85">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @PostMapping(&quot;/payment-intent&quot;)
+    public ResponseEntity&lt;PaymentIntentResponse&gt; createPaymentIntent(@RequestBody CreatePaymentIntentRequest request, HttpServletRequest httpRequest) {
+<span class="nc" id="L91">        Long userId = getUserIdFromRequest(httpRequest);</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L93">            return ResponseEntity.status(401).build();</span>
+        }
+        try {
+<span class="nc" id="L96">            OrderDto order = orderService.getOrderById(request.getOrderId());</span>
+            
+<span class="nc" id="L98">            com.stripe.model.PaymentIntent paymentIntent = stripeService.createPaymentIntent(</span>
+<span class="nc" id="L99">                    request.getAmount(),</span>
+<span class="nc" id="L100">                    request.getCurrency(),</span>
+<span class="nc" id="L101">                    order.getId(),</span>
+                    &quot;customer@example.com&quot; // You should get this from user
+            );
+
+<span class="nc" id="L105">            PaymentIntentResponse response = new PaymentIntentResponse();</span>
+<span class="nc" id="L106">            response.setClientSecret(paymentIntent.getClientSecret());</span>
+<span class="nc" id="L107">            response.setPaymentIntentId(paymentIntent.getId());</span>
+<span class="nc" id="L108">            response.setOrderId(order.getId());</span>
+            
+<span class="nc" id="L110">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L111">        } catch (Exception e) {</span>
+<span class="nc" id="L112">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @PostMapping(&quot;/confirm&quot;)
+    public ResponseEntity&lt;OrderDto&gt; confirmOrder(@RequestBody ConfirmPaymentRequest request, HttpServletRequest httpRequest) {
+<span class="nc" id="L118">        Long userId = getUserIdFromRequest(httpRequest);</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        if (userId == null) {</span>
+<span class="nc" id="L120">            return ResponseEntity.status(401).build();</span>
+        }
+        try {
+<span class="nc" id="L123">            PaymentIntent paymentIntent = stripeService.retrievePaymentIntent(request.getPaymentIntentId());</span>
+            
+<span class="nc bnc" id="L125" title="All 2 branches missed.">            if (paymentIntent.getStatus().equals(&quot;succeeded&quot;)) {</span>
+<span class="nc" id="L126">                orderService.confirmOrder(request.getOrderId(), request.getPaymentIntentId());</span>
+<span class="nc" id="L127">                OrderDto order = orderService.getOrderById(request.getOrderId());</span>
+<span class="nc" id="L128">                return ResponseEntity.ok(order);</span>
+            } else {
+<span class="nc" id="L130">                return ResponseEntity.badRequest().build();</span>
+            }
+<span class="nc" id="L132">        } catch (Exception e) {</span>
+<span class="nc" id="L133">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/admin/all&quot;)
+    public ResponseEntity&lt;List&lt;OrderDto&gt;&gt; getAllOrders(HttpServletRequest request) {
+        try {
+<span class="nc" id="L140">            List&lt;OrderDto&gt; orders = orderService.getAllOrders();</span>
+<span class="nc" id="L141">            return ResponseEntity.ok(orders);</span>
+<span class="nc" id="L142">        } catch (Exception e) {</span>
+<span class="nc" id="L143">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

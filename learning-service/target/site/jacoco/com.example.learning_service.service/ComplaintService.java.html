@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComplaintService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">ComplaintService.java</span></div><h1>ComplaintService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.entity.Complaint;
+import com.example.learning_service.entity.Course;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.ComplaintRepository;
+import com.example.learning_service.repository.CourseRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ComplaintService {
+    
+    private final ComplaintRepository complaintRepository;
+    private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
+    private final EmailService emailService;
+
+    public Complaint createComplaint(Long studentId, Long courseId, String subject, String message) {
+<span class="nc" id="L26">        User student = userRepository.findById(studentId)</span>
+<span class="nc" id="L27">                .orElseThrow(() -&gt; new RuntimeException(&quot;Student not found&quot;));</span>
+        
+<span class="nc" id="L29">        Course course = courseRepository.findById(courseId)</span>
+<span class="nc" id="L30">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L32">        User teacher = course.getTeacher();</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">        if (teacher == null) {</span>
+<span class="nc" id="L34">            throw new RuntimeException(&quot;Course teacher not found&quot;);</span>
+        }
+        
+<span class="nc" id="L37">        Complaint complaint = new Complaint();</span>
+<span class="nc" id="L38">        complaint.setStudent(student);</span>
+<span class="nc" id="L39">        complaint.setCourse(course);</span>
+<span class="nc" id="L40">        complaint.setTeacher(teacher);</span>
+<span class="nc" id="L41">        complaint.setSubject(subject);</span>
+<span class="nc" id="L42">        complaint.setMessage(message);</span>
+<span class="nc" id="L43">        complaint.setStatus(Complaint.ComplaintStatus.PENDING);</span>
+        
+<span class="nc" id="L45">        Complaint saved = complaintRepository.save(complaint);</span>
+        
+        // Send notification email to teacher (errors ignored)
+        try {
+<span class="nc" id="L49">            emailService.sendComplaintNotification(saved);</span>
+<span class="nc" id="L50">        } catch (Exception ignored) {}</span>
+        
+<span class="nc" id="L52">        return saved;</span>
+    }
+
+    public List&lt;Complaint&gt; getComplaintsByTeacher(Long teacherId) {
+<span class="nc" id="L56">        return complaintRepository.findByTeacherId(teacherId);</span>
+    }
+
+    public List&lt;Complaint&gt; getComplaintsByStudent(Long studentId) {
+<span class="nc" id="L60">        return complaintRepository.findByStudentId(studentId);</span>
+    }
+
+    public List&lt;Complaint&gt; getComplaintsByCourse(Long courseId) {
+<span class="nc" id="L64">        return complaintRepository.findByCourseId(courseId);</span>
+    }
+
+    public Complaint respondToComplaint(Long complaintId, String response, Long userId, boolean isAdmin) {
+<span class="nc" id="L68">        Complaint complaint = complaintRepository.findById(complaintId)</span>
+<span class="nc" id="L69">                .orElseThrow(() -&gt; new RuntimeException(&quot;Complaint not found&quot;));</span>
+        
+        // Allow response if user is the teacher OR if user is admin
+<span class="nc bnc" id="L72" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !complaint.getTeacher().getId().equals(userId)) {</span>
+<span class="nc" id="L73">            throw new RuntimeException(&quot;Unauthorized: You are not the teacher of this course&quot;);</span>
+        }
+        
+<span class="nc" id="L76">        complaint.setResponse(response);</span>
+<span class="nc" id="L77">        complaint.setStatus(Complaint.ComplaintStatus.REVIEWED);</span>
+        
+<span class="nc" id="L79">        Complaint saved = complaintRepository.save(complaint);</span>
+        
+        // Send notification email to student (errors ignored)
+        try {
+<span class="nc" id="L83">            emailService.sendComplaintResponse(saved);</span>
+<span class="nc" id="L84">        } catch (Exception ignored) {}</span>
+        
+<span class="nc" id="L86">        return saved;</span>
+    }
+
+    public Complaint updateComplaintStatus(Long complaintId, Complaint.ComplaintStatus status, Long userId, boolean isAdmin) {
+<span class="nc" id="L90">        Complaint complaint = complaintRepository.findById(complaintId)</span>
+<span class="nc" id="L91">                .orElseThrow(() -&gt; new RuntimeException(&quot;Complaint not found&quot;));</span>
+        
+        // Allow status update if user is the teacher OR if user is admin
+<span class="nc bnc" id="L94" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !complaint.getTeacher().getId().equals(userId)) {</span>
+<span class="nc" id="L95">            throw new RuntimeException(&quot;Unauthorized: You are not the teacher of this course&quot;);</span>
+        }
+        
+<span class="nc" id="L98">        complaint.setStatus(status);</span>
+<span class="nc" id="L99">        return complaintRepository.save(complaint);</span>
+    }
+
+    public List&lt;Complaint&gt; getAllComplaints() {
+<span class="nc" id="L103">        return complaintRepository.findAll();</span>
+    }
+
+    public void deleteComplaint(Long complaintId, Long userId, boolean isAdmin) {
+<span class="nc" id="L107">        Complaint complaint = complaintRepository.findById(complaintId)</span>
+<span class="nc" id="L108">                .orElseThrow(() -&gt; new RuntimeException(&quot;Complaint not found&quot;));</span>
+        
+        // Allow deletion if user is the teacher OR if user is admin
+<span class="nc bnc" id="L111" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !complaint.getTeacher().getId().equals(userId)) {</span>
+<span class="nc" id="L112">            throw new RuntimeException(&quot;Unauthorized: You are not the teacher of this course&quot;);</span>
+        }
+        
+<span class="nc" id="L115">        complaintRepository.delete(complaint);</span>
+<span class="nc" id="L116">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

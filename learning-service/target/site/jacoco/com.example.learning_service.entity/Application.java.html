@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Application.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.entity</a> &gt; <span class="el_source">Application.java</span></div><h1>Application.java</h1><pre class="source lang-java linenums">package com.example.learning_service.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;pfe_applications&quot;)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;})
+public class Application {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;student_id&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;password&quot;, &quot;roles&quot;})
+    private User student;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;subject_id&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;applications&quot;, &quot;documents&quot;, &quot;evaluation&quot;})
+    private PFESubject subject;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ApplicationStatus status = ApplicationStatus.PENDING;
+
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String motivation;
+
+    @Column(name = &quot;cv_file_name&quot;)
+    private String cvFileName;
+
+    @Column(name = &quot;cv_file_url&quot;)
+    private String cvFileUrl;
+
+    @Column(name = &quot;cv_original_file_name&quot;)
+    private String cvOriginalFileName;
+
+    @Column(name = &quot;applied_at&quot;, nullable = false)
+    private LocalDateTime appliedAt;
+
+    @Column(name = &quot;reviewed_at&quot;)
+    private LocalDateTime reviewedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;reviewed_by&quot;)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;password&quot;, &quot;roles&quot;})
+    private User reviewedBy;
+
+    @Column(name = &quot;review_comment&quot;)
+    private String reviewComment;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;workflow_step&quot;)
+    private WorkflowStep workflowStep = WorkflowStep.APPLICATION_REVIEW;
+
+    @Column(name = &quot;project_review_comment&quot;)
+    private String projectReviewComment;
+
+    @Column(name = &quot;project_reviewed_at&quot;)
+    private LocalDateTime projectReviewedAt;
+
+    @Column(name = &quot;report_review_comment&quot;)
+    private String reportReviewComment;
+
+    @Column(name = &quot;report_reviewed_at&quot;)
+    private LocalDateTime reportReviewedAt;
+
+    @Column(name = &quot;jury_date&quot;)
+    private LocalDateTime juryDate;
+
+    @Column(name = &quot;jury_location&quot;)
+    private String juryLocation;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="nc" id="L86">        appliedAt = LocalDateTime.now();</span>
+<span class="nc" id="L87">    }</span>
+
+<span class="nc" id="L89">    public enum ApplicationStatus {</span>
+<span class="nc" id="L90">        PENDING, ACCEPTED, REJECTED</span>
+    }
+
+<span class="nc" id="L93">    public enum WorkflowStep {</span>
+<span class="nc" id="L94">        APPLICATION_REVIEW,     // Initial application review</span>
+<span class="nc" id="L95">        PROJECT_UPLOAD,         // Student needs to upload project (RAR)</span>
+<span class="nc" id="L96">        PROJECT_REVIEW,         // Consultant reviewing project</span>
+<span class="nc" id="L97">        REPORT_UPLOAD,          // Student needs to upload report (PDF/DOCX)</span>
+<span class="nc" id="L98">        REPORT_REVIEW,          // Consultant reviewing report</span>
+<span class="nc" id="L99">        JURY_SCHEDULING,        // Consultant scheduling jury</span>
+<span class="nc" id="L100">        COMPLETED               // Process completed, jury scheduled</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

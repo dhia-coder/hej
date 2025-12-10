@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LessonProgressController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">LessonProgressController.java</span></div><h1>LessonProgressController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.entity.LessonProgress;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.service.LessonProgressService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.bind.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping(&quot;/api/lesson-progress&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class LessonProgressController {
+
+    private final LessonProgressService lessonProgressService;
+    private final UserRepository userRepository;
+
+    @PostMapping(&quot;/mark-completed/{lessonId}&quot;)
+    public ResponseEntity&lt;?&gt; markLessonAsCompleted(@PathVariable Long lessonId, @AuthenticationPrincipal User user) {
+        try {
+<span class="nc" id="L31">            Long userId = getUserId(null);</span>
+<span class="nc" id="L32">            System.out.println(&quot;========================================&quot;);</span>
+<span class="nc" id="L33">            System.out.println(&quot;LessonProgressController - mark-completed endpoint called&quot;);</span>
+<span class="nc" id="L34">            System.out.println(&quot;Lesson ID: &quot; + lessonId);</span>
+<span class="nc" id="L35">            System.out.println(&quot;User ID: &quot; + userId);</span>
+            // Don't print the whole Authentication object as it causes LazyInitializationException
+<span class="nc bnc" id="L37" title="All 2 branches missed.">            System.out.println(&quot;Authenticated User Email: &quot; + (user != null ? user.getEmail() : &quot;null&quot;));</span>
+<span class="nc" id="L38">            System.out.println(&quot;========================================&quot;);</span>
+            
+<span class="nc" id="L40">            LessonProgress progress = lessonProgressService.markLessonAsCompleted(userId, lessonId);</span>
+<span class="nc" id="L41">            System.out.println(&quot;✅ Lesson &quot; + lessonId + &quot; marked as completed successfully&quot;);</span>
+<span class="nc" id="L42">            return ResponseEntity.ok(progress);</span>
+<span class="nc" id="L43">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L44">            System.err.println(&quot;========================================&quot;);</span>
+<span class="nc" id="L45">            System.err.println(&quot;❌ ERROR marking lesson as completed: &quot; + e.getMessage());</span>
+<span class="nc" id="L46">            e.printStackTrace();</span>
+<span class="nc" id="L47">            System.err.println(&quot;========================================&quot;);</span>
+<span class="nc" id="L48">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @PutMapping(&quot;/update/{lessonId}&quot;)
+    public ResponseEntity&lt;?&gt; updateLessonProgress(
+            @PathVariable Long lessonId,
+            @RequestBody Map&lt;String, Long&gt; progressData,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L58">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L59">            Long watchedDuration = progressData.get(&quot;watchedDuration&quot;);</span>
+            
+<span class="nc" id="L61">            LessonProgress progress = lessonProgressService.updateLessonProgress(actualUserId, lessonId, watchedDuration);</span>
+<span class="nc" id="L62">            return ResponseEntity.ok(progress);</span>
+<span class="nc" id="L63">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L64">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    public ResponseEntity&lt;?&gt; getUserLessonProgress(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L73">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L74">            List&lt;LessonProgress&gt; progress = lessonProgressService.getUserLessonProgress(actualUserId, courseId);</span>
+<span class="nc" id="L75">            return ResponseEntity.ok(progress);</span>
+<span class="nc" id="L76">        } catch (Exception e) {</span>
+<span class="nc" id="L77">            System.err.println(&quot;Error getting user lesson progress: &quot; + e.getMessage());</span>
+<span class="nc" id="L78">            e.printStackTrace();</span>
+            // Return empty list instead of error to allow viewing courses without enrollment
+<span class="nc" id="L80">            return ResponseEntity.ok(Collections.emptyList());</span>
+        }
+    }
+
+    @GetMapping(&quot;/lesson/{lessonId}&quot;)
+    public ResponseEntity&lt;?&gt; getLessonProgress(
+            @PathVariable Long lessonId,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L89">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L90">            Optional&lt;LessonProgress&gt; progress = lessonProgressService.getLessonProgress(actualUserId, lessonId);</span>
+            
+<span class="nc bnc" id="L92" title="All 2 branches missed.">            if (progress.isPresent()) {</span>
+<span class="nc" id="L93">                return ResponseEntity.ok(progress.get());</span>
+            } else {
+<span class="nc" id="L95">                return ResponseEntity.ok(Map.of(&quot;completed&quot;, false, &quot;watchedDuration&quot;, 0));</span>
+            }
+<span class="nc" id="L97">        } catch (Exception e) {</span>
+<span class="nc" id="L98">            return ResponseEntity.ok(Map.of(&quot;completed&quot;, false, &quot;watchedDuration&quot;, 0));</span>
+        }
+    }
+
+    @GetMapping(&quot;/course/{courseId}/percentage&quot;)
+    public ResponseEntity&lt;Map&lt;String, Double&gt;&gt; getCourseProgressPercentage(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L107">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L108">            double percentage = lessonProgressService.getCourseProgressPercentage(courseId, actualUserId);</span>
+<span class="nc" id="L109">            return ResponseEntity.ok(Map.of(&quot;percentage&quot;, percentage));</span>
+<span class="nc" id="L110">        } catch (Exception e) {</span>
+<span class="nc" id="L111">            return ResponseEntity.ok(Map.of(&quot;percentage&quot;, 0.0));</span>
+        }
+    }
+
+    @PostMapping(&quot;/course/{courseId}/recalculate&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; recalculateProgress(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L120">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L121">            lessonProgressService.recalculateCourseProgress(courseId, actualUserId);</span>
+<span class="nc" id="L122">            return ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;Progress recalculated successfully&quot;));</span>
+<span class="nc" id="L123">        } catch (Exception e) {</span>
+<span class="nc" id="L124">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @PostMapping(&quot;/course/{courseId}/complete-all&quot;)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; completeAllLessons(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L133">            Long actualUserId = getUserId(userId);</span>
+<span class="nc" id="L134">            lessonProgressService.markAllLessonsCompleted(courseId, actualUserId);</span>
+<span class="nc" id="L135">            return ResponseEntity.ok(Map.of(&quot;message&quot;, &quot;All lessons marked as completed&quot;));</span>
+<span class="nc" id="L136">        } catch (Exception e) {</span>
+<span class="nc" id="L137">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @GetMapping(&quot;/debug/lessons&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; debugLessons() {
+        try {
+<span class="nc" id="L144">            Map&lt;String, Object&gt; debug = lessonProgressService.debugLessonsAndCourses();</span>
+<span class="nc" id="L145">            return ResponseEntity.ok(debug);</span>
+<span class="nc" id="L146">        } catch (Exception e) {</span>
+<span class="nc" id="L147">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    private Long getUserId(Long providedUserId) {
+<span class="nc bnc" id="L152" title="All 2 branches missed.">        if (providedUserId != null) {</span>
+<span class="nc" id="L153">            return providedUserId;</span>
+        }
+        
+<span class="nc" id="L156">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L157" title="All 6 branches missed.">        if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+            try {
+                // Try to parse as Long first (if it's a user ID)
+<span class="nc" id="L160">                return Long.parseLong(auth.getName());</span>
+<span class="nc" id="L161">            } catch (NumberFormatException e) {</span>
+                // If it's an email, find user by email
+<span class="nc" id="L163">                String email = auth.getName();</span>
+<span class="nc" id="L164">                System.out.println(&quot;Authentication name is email: &quot; + email);</span>
+<span class="nc" id="L165">                User user = userRepository.findByEmail(email).orElse(null);</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">                if (user != null) {</span>
+<span class="nc" id="L167">                    System.out.println(&quot;Found user ID: &quot; + user.getId() + &quot; for email: &quot; + email);</span>
+<span class="nc" id="L168">                    return user.getId();</span>
+                } else {
+<span class="nc" id="L170">                    System.err.println(&quot;User not found for email: &quot; + email);</span>
+<span class="nc" id="L171">                    throw new RuntimeException(&quot;User not found for email: &quot; + email);</span>
+                }
+            }
+        }
+        
+<span class="nc" id="L176">        System.err.println(&quot;No authentication found, throwing error&quot;);</span>
+<span class="nc" id="L177">        throw new RuntimeException(&quot;Authentication required&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

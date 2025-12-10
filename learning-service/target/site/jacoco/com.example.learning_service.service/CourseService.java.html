@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CourseService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">CourseService.java</span></div><h1>CourseService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.CourseDTO;
+import com.example.learning_service.dto.CourseDetailsResponse;
+import com.example.learning_service.dto.CreateCourseRequest;
+import com.example.learning_service.entity.Course;
+import com.example.learning_service.entity.Enrollment;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.CourseRepository;
+import com.example.learning_service.repository.EnrollmentRepository;
+import com.example.learning_service.repository.OrderRepository;
+import com.example.learning_service.repository.OrderItemRepository;
+import com.example.learning_service.repository.CartItemRepository;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.repository.ComplaintRepository;
+import com.example.learning_service.entity.Order;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class CourseService {
+
+    private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final OrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final CartItemRepository cartItemRepository;
+    private final ComplaintRepository complaintRepository;
+    private final FileStorageService fileStorageService;
+    private final EmailService emailService;
+
+    public List&lt;CourseDTO&gt; getAllCourses() {
+<span class="nc" id="L47">        return courseRepository.findAll().stream()</span>
+<span class="nc" id="L48">                .map(this::convertToDTO)</span>
+<span class="nc" id="L49">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;CourseDTO&gt; getPublishedCourses() {
+<span class="nc" id="L53">        return courseRepository.findByStatus(Course.CourseStatus.PUBLISHED).stream()</span>
+<span class="nc" id="L54">                .map(this::convertToDTO)</span>
+<span class="nc" id="L55">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;CourseDTO&gt; getTeacherCourses() {
+<span class="nc" id="L59">        User currentUser = getCurrentUser();</span>
+<span class="nc" id="L60">        return courseRepository.findByTeacher(currentUser).stream()</span>
+<span class="nc" id="L61">                .map(this::convertToDTO)</span>
+<span class="nc" id="L62">                .collect(Collectors.toList());</span>
+    }
+
+    public CourseDTO getCourseById(Long id) {
+<span class="nc" id="L66">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L67">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+<span class="nc" id="L68">        return convertToDTO(course);</span>
+    }
+
+    public CourseDTO createCourse(CreateCourseRequest request) {
+<span class="nc" id="L72">        User currentUser = getCurrentUser();</span>
+        
+<span class="nc" id="L74">        Course course = new Course();</span>
+<span class="nc" id="L75">        course.setTitle(request.getTitle());</span>
+<span class="nc" id="L76">        course.setDescription(request.getDescription());</span>
+<span class="nc" id="L77">        course.setShortDescription(request.getShortDescription());</span>
+<span class="nc" id="L78">        course.setPrice(request.getPrice());</span>
+<span class="nc" id="L79">        course.setLevel(request.getLevel());</span>
+<span class="nc" id="L80">        course.setCategory(request.getCategory());</span>
+<span class="nc" id="L81">        course.setLanguage(request.getLanguage());</span>
+<span class="nc" id="L82">        course.setTeacher(currentUser);</span>
+<span class="nc" id="L83">        course.setStatus(Course.CourseStatus.DRAFT);</span>
+
+<span class="nc" id="L85">        Course savedCourse = courseRepository.save(course);</span>
+
+        // Notification email à l'enseignant
+<span class="nc" id="L88">        emailService.sendCourseCreated(savedCourse, currentUser);</span>
+<span class="nc" id="L89">        return convertToDTO(savedCourse);</span>
+    }
+
+    public CourseDTO updateCourse(Long id, CreateCourseRequest request) {
+<span class="nc" id="L93">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L94">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L96">        User currentUser = getCurrentUser();</span>
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        if (!course.getTeacher().getId().equals(currentUser.getId()) &amp;&amp; </span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">            !currentUser.getAuthorities().stream().anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;))) {</span>
+<span class="nc" id="L99">            throw new RuntimeException(&quot;Not authorized to update this course&quot;);</span>
+        }
+
+<span class="nc" id="L102">        course.setTitle(request.getTitle());</span>
+<span class="nc" id="L103">        course.setDescription(request.getDescription());</span>
+<span class="nc" id="L104">        course.setShortDescription(request.getShortDescription());</span>
+<span class="nc" id="L105">        course.setPrice(request.getPrice());</span>
+<span class="nc" id="L106">        course.setLevel(request.getLevel());</span>
+<span class="nc" id="L107">        course.setCategory(request.getCategory());</span>
+<span class="nc" id="L108">        course.setLanguage(request.getLanguage());</span>
+
+<span class="nc" id="L110">        Course savedCourse = courseRepository.save(course);</span>
+<span class="nc" id="L111">        return convertToDTO(savedCourse);</span>
+    }
+
+    public CourseDTO uploadCourseThumbnail(Long courseId, MultipartFile file) throws IOException {
+<span class="nc" id="L115">        Course course = courseRepository.findById(courseId)</span>
+<span class="nc" id="L116">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        if (!fileStorageService.isImageFile(file)) {</span>
+<span class="nc" id="L119">            throw new RuntimeException(&quot;Only image files are allowed for thumbnails&quot;);</span>
+        }
+
+        // Delete old thumbnail if exists
+<span class="nc bnc" id="L123" title="All 2 branches missed.">        if (course.getThumbnailImage() != null) {</span>
+            try {
+<span class="nc" id="L125">                fileStorageService.deleteFile(course.getThumbnailImage());</span>
+<span class="nc" id="L126">            } catch (IOException e) {</span>
+                // Log error but continue
+<span class="nc" id="L128">            }</span>
+        }
+
+<span class="nc" id="L131">        String filePath = fileStorageService.storeFile(file, &quot;courses/thumbnails&quot;);</span>
+<span class="nc" id="L132">        course.setThumbnailImage(filePath);</span>
+        
+<span class="nc" id="L134">        Course savedCourse = courseRepository.save(course);</span>
+<span class="nc" id="L135">        return convertToDTO(savedCourse);</span>
+    }
+
+    public CourseDTO uploadPreviewVideo(Long courseId, MultipartFile file) throws IOException {
+<span class="nc" id="L139">        Course course = courseRepository.findById(courseId)</span>
+<span class="nc" id="L140">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        if (!fileStorageService.isVideoFile(file)) {</span>
+<span class="nc" id="L143">            throw new RuntimeException(&quot;Only video files are allowed for preview videos&quot;);</span>
+        }
+
+        // Delete old preview video if exists
+<span class="nc bnc" id="L147" title="All 2 branches missed.">        if (course.getPreviewVideo() != null) {</span>
+            try {
+<span class="nc" id="L149">                fileStorageService.deleteFile(course.getPreviewVideo());</span>
+<span class="nc" id="L150">            } catch (IOException e) {</span>
+                // Log error but continue
+<span class="nc" id="L152">            }</span>
+        }
+
+<span class="nc" id="L155">        String filePath = fileStorageService.storeFile(file, &quot;courses/previews&quot;);</span>
+<span class="nc" id="L156">        course.setPreviewVideo(filePath);</span>
+        
+<span class="nc" id="L158">        Course savedCourse = courseRepository.save(course);</span>
+<span class="nc" id="L159">        return convertToDTO(savedCourse);</span>
+    }
+
+    public CourseDTO publishCourse(Long id) {
+<span class="nc" id="L163">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L164">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L166">        course.setStatus(Course.CourseStatus.PUBLISHED);</span>
+<span class="nc" id="L167">        Course savedCourse = courseRepository.save(course);</span>
+<span class="nc" id="L168">        return convertToDTO(savedCourse);</span>
+    }
+
+    public CourseDetailsResponse getCourseDetails(Long id) {
+<span class="nc" id="L172">        return getCourseDetails(id, null);</span>
+    }
+
+    public CourseDetailsResponse getCourseDetails(Long id, Long userId) {
+<span class="nc" id="L176">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L177">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+        // Determine if user has access to content
+<span class="nc" id="L180">        boolean includeContent = false;</span>
+        
+        // Check if user is admin or teacher of the course - they always have access
+<span class="nc" id="L183">        boolean isAdminOrTeacher = false;</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">        if (userId != null) {</span>
+            // Check if user is teacher of this course
+<span class="nc" id="L186">            isAdminOrTeacher = course.getTeacher().getId().equals(userId);</span>
+            
+            // Check if user is admin
+<span class="nc bnc" id="L189" title="All 2 branches missed.">            if (!isAdminOrTeacher) {</span>
+                try {
+<span class="nc" id="L191">                    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L192" title="All 4 branches missed.">                    if (authentication != null &amp;&amp; authentication.getAuthorities() != null) {</span>
+<span class="nc" id="L193">                        isAdminOrTeacher = authentication.getAuthorities().stream()</span>
+<span class="nc" id="L194">                            .anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;));</span>
+                    }
+<span class="nc" id="L196">                } catch (Exception e) {</span>
+                    // Ignore if can't check roles
+<span class="nc" id="L198">                }</span>
+            }
+        }
+        
+<span class="nc bnc" id="L202" title="All 2 branches missed.">        if (isAdminOrTeacher) {</span>
+            // Admins and teachers always have full access
+<span class="nc" id="L204">            includeContent = true;</span>
+        } else {
+            // Free courses: everyone can see content
+<span class="nc bnc" id="L207" title="All 4 branches missed.">            if (course.getPrice() == null || course.getPrice().compareTo(java.math.BigDecimal.ZERO) == 0) {</span>
+<span class="nc" id="L208">                includeContent = true;</span>
+            } else {
+                // Paid courses: only enrolled users can see content
+<span class="nc bnc" id="L211" title="All 2 branches missed.">                if (userId != null) {</span>
+<span class="nc" id="L212">                    includeContent = enrollmentRepository.existsByStudentIdAndCourseId(userId, id);</span>
+                }
+            }
+        }
+        
+<span class="nc" id="L217">        return CourseDetailsResponse.fromEntity(course, includeContent);</span>
+    }
+
+    public Map&lt;String, Object&gt; getCourseDeleteInfo(Long id) {
+<span class="nc" id="L221">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L222">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+        // Count enrollments
+<span class="nc" id="L225">        long enrollmentCount = enrollmentRepository.countByCourseId(id);</span>
+<span class="nc" id="L226">        long activeEnrollmentCount = enrollmentRepository.countByCourseIdAndStatus(id, com.example.learning_service.entity.Enrollment.EnrollmentStatus.ACTIVE);</span>
+        
+        // Count paid orders (only for paid courses)
+<span class="nc" id="L229">        long paidOrdersCount = 0;</span>
+<span class="nc bnc" id="L230" title="All 4 branches missed.">        if (course.getPrice() != null &amp;&amp; course.getPrice().compareTo(java.math.BigDecimal.ZERO) &gt; 0) {</span>
+<span class="nc" id="L231">            paidOrdersCount = orderRepository.countByCourseIdAndStatus(id, Order.OrderStatus.COMPLETED);</span>
+        }
+        
+        // Count complaints
+<span class="nc" id="L235">        long complaintsCount = complaintRepository.findByCourseId(id).size();</span>
+        
+<span class="nc" id="L237">        Map&lt;String, Object&gt; info = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L238">        info.put(&quot;courseId&quot;, id);</span>
+<span class="nc" id="L239">        info.put(&quot;courseTitle&quot;, course.getTitle());</span>
+<span class="nc" id="L240">        info.put(&quot;totalEnrollments&quot;, enrollmentCount);</span>
+<span class="nc" id="L241">        info.put(&quot;activeEnrollments&quot;, activeEnrollmentCount);</span>
+<span class="nc" id="L242">        info.put(&quot;paidOrdersCount&quot;, paidOrdersCount);</span>
+<span class="nc" id="L243">        info.put(&quot;complaintsCount&quot;, complaintsCount);</span>
+<span class="nc bnc" id="L244" title="All 2 branches missed.">        info.put(&quot;hasEnrollments&quot;, enrollmentCount &gt; 0);</span>
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        info.put(&quot;hasPaidOrders&quot;, paidOrdersCount &gt; 0);</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        info.put(&quot;hasComplaints&quot;, complaintsCount &gt; 0);</span>
+<span class="nc bnc" id="L247" title="All 6 branches missed.">        info.put(&quot;canDeleteSafely&quot;, enrollmentCount == 0 &amp;&amp; paidOrdersCount == 0 &amp;&amp; complaintsCount == 0);</span>
+        
+<span class="nc" id="L249">        return info;</span>
+    }
+
+    public Map&lt;String, Object&gt; getCourseStudents(Long courseId) {
+<span class="nc" id="L253">        Course course = courseRepository.findById(courseId)</span>
+<span class="nc" id="L254">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+
+        // Get enrolled students
+<span class="nc" id="L257">        List&lt;Enrollment&gt; enrollments = enrollmentRepository.findByCourseId(courseId);</span>
+        
+        // Get purchased students (from completed orders)
+<span class="nc" id="L260">        List&lt;com.example.learning_service.entity.OrderItem&gt; orderItems = </span>
+<span class="nc" id="L261">            orderItemRepository.findByCourseId(courseId);</span>
+        
+<span class="nc" id="L263">        Set&lt;Long&gt; enrolledUserIds = enrollments.stream()</span>
+<span class="nc" id="L264">            .map(e -&gt; e.getStudent().getId())</span>
+<span class="nc" id="L265">            .collect(Collectors.toSet());</span>
+        
+<span class="nc" id="L267">        Set&lt;Long&gt; purchasedUserIds = orderItems.stream()</span>
+<span class="nc bnc" id="L268" title="All 2 branches missed.">            .filter(oi -&gt; oi.getOrder().getStatus() == com.example.learning_service.entity.Order.OrderStatus.COMPLETED)</span>
+<span class="nc" id="L269">            .map(oi -&gt; oi.getOrder().getUser().getId())</span>
+<span class="nc" id="L270">            .collect(Collectors.toSet());</span>
+        
+        // Combine all user IDs
+<span class="nc" id="L273">        Set&lt;Long&gt; allUserIds = new HashSet&lt;&gt;(enrolledUserIds);</span>
+<span class="nc" id="L274">        allUserIds.addAll(purchasedUserIds);</span>
+        
+        // Get user details
+<span class="nc" id="L277">        List&lt;Map&lt;String, Object&gt;&gt; students = new java.util.ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">        for (Long userId : allUserIds) {</span>
+<span class="nc" id="L279">            User user = userRepository.findById(userId).orElse(null);</span>
+<span class="nc bnc" id="L280" title="All 2 branches missed.">            if (user != null) {</span>
+<span class="nc" id="L281">                Map&lt;String, Object&gt; studentInfo = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L282">                studentInfo.put(&quot;id&quot;, user.getId());</span>
+<span class="nc" id="L283">                studentInfo.put(&quot;firstName&quot;, user.getFirstName());</span>
+<span class="nc" id="L284">                studentInfo.put(&quot;lastName&quot;, user.getLastName());</span>
+<span class="nc" id="L285">                studentInfo.put(&quot;email&quot;, user.getEmail());</span>
+<span class="nc" id="L286">                studentInfo.put(&quot;isEnrolled&quot;, enrolledUserIds.contains(userId));</span>
+<span class="nc" id="L287">                studentInfo.put(&quot;isPurchased&quot;, purchasedUserIds.contains(userId));</span>
+                
+                // Get enrollment details if enrolled
+<span class="nc bnc" id="L290" title="All 2 branches missed.">                if (enrolledUserIds.contains(userId)) {</span>
+<span class="nc" id="L291">                    Enrollment enrollment = enrollments.stream()</span>
+<span class="nc" id="L292">                        .filter(e -&gt; e.getStudent().getId().equals(userId))</span>
+<span class="nc" id="L293">                        .findFirst()</span>
+<span class="nc" id="L294">                        .orElse(null);</span>
+<span class="nc bnc" id="L295" title="All 2 branches missed.">                    if (enrollment != null) {</span>
+<span class="nc" id="L296">                        studentInfo.put(&quot;enrolledAt&quot;, enrollment.getEnrolledAt());</span>
+<span class="nc" id="L297">                        studentInfo.put(&quot;progress&quot;, enrollment.getProgress());</span>
+<span class="nc" id="L298">                        studentInfo.put(&quot;status&quot;, enrollment.getStatus().name());</span>
+                    }
+                }
+                
+<span class="nc" id="L302">                students.add(studentInfo);</span>
+            }
+<span class="nc" id="L304">        }</span>
+        
+<span class="nc" id="L306">        Map&lt;String, Object&gt; result = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L307">        result.put(&quot;courseId&quot;, courseId);</span>
+<span class="nc" id="L308">        result.put(&quot;courseTitle&quot;, course.getTitle());</span>
+<span class="nc" id="L309">        result.put(&quot;totalStudents&quot;, students.size());</span>
+<span class="nc" id="L310">        result.put(&quot;enrolledCount&quot;, enrolledUserIds.size());</span>
+<span class="nc" id="L311">        result.put(&quot;purchasedCount&quot;, purchasedUserIds.size());</span>
+<span class="nc" id="L312">        result.put(&quot;students&quot;, students);</span>
+        
+<span class="nc" id="L314">        return result;</span>
+    }
+
+    @Transactional
+    public void deleteCourse(Long id) {
+<span class="nc" id="L319">        Course course = courseRepository.findById(id)</span>
+<span class="nc" id="L320">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L322">        User currentUser = getCurrentUser();</span>
+<span class="nc" id="L323">        boolean isAdmin = currentUser.getAuthorities().stream().anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;));</span>
+        
+        // Check if user is the teacher or admin
+        // Teachers can only delete their own courses
+<span class="nc bnc" id="L327" title="All 4 branches missed.">        if (!course.getTeacher().getId().equals(currentUser.getId()) &amp;&amp; !isAdmin) {</span>
+<span class="nc" id="L328">            throw new RuntimeException(&quot;Not authorized to delete this course&quot;);</span>
+        }
+        
+        // If admin, delete complaints associated with the course first
+        // If teacher, prevent deletion if complaints exist
+<span class="nc" id="L333">        long complaintsCount = complaintRepository.findByCourseId(id).size();</span>
+<span class="nc bnc" id="L334" title="All 2 branches missed.">        if (complaintsCount &gt; 0) {</span>
+<span class="nc bnc" id="L335" title="All 2 branches missed.">            if (isAdmin) {</span>
+                // Admin can delete course - complaints will be deleted automatically via cascade
+                // But we delete them explicitly to avoid any issues
+<span class="nc" id="L338">                List&lt;com.example.learning_service.entity.Complaint&gt; complaints = complaintRepository.findByCourseId(id);</span>
+<span class="nc" id="L339">                complaintRepository.deleteAll(complaints);</span>
+<span class="nc" id="L340">            } else {</span>
+                // Teacher cannot delete course with complaints
+<span class="nc" id="L342">                throw new RuntimeException(&quot;Cannot delete course with &quot; + complaintsCount + &quot; complaint(s). Please resolve or delete all complaints first.&quot;);</span>
+            }
+        }
+        
+        // Delete order items referencing this course first
+        // This is necessary because of foreign key constraints
+        try {
+<span class="nc" id="L349">            orderItemRepository.deleteByCourseId(id);</span>
+<span class="nc" id="L350">        } catch (Exception e) {</span>
+            // Log but continue - some items might not exist
+<span class="nc" id="L352">            System.err.println(&quot;Error deleting order items: &quot; + e.getMessage());</span>
+<span class="nc" id="L353">        }</span>
+        
+        // Delete cart items referencing this course
+        try {
+<span class="nc" id="L357">            List&lt;com.example.learning_service.entity.CartItem&gt; cartItems = cartItemRepository.findByCourseId(id);</span>
+<span class="nc bnc" id="L358" title="All 2 branches missed.">            if (!cartItems.isEmpty()) {</span>
+<span class="nc" id="L359">                cartItemRepository.deleteAll(cartItems);</span>
+            }
+<span class="nc" id="L361">        } catch (Exception e) {</span>
+            // Log but continue
+<span class="nc" id="L363">            System.err.println(&quot;Error deleting cart items: &quot; + e.getMessage());</span>
+<span class="nc" id="L364">        }</span>
+        
+        // Delete associated files
+<span class="nc bnc" id="L367" title="All 2 branches missed.">        if (course.getThumbnailImage() != null) {</span>
+            try {
+<span class="nc" id="L369">                fileStorageService.deleteFile(course.getThumbnailImage());</span>
+<span class="nc" id="L370">            } catch (IOException e) {</span>
+                // Log error but continue
+<span class="nc" id="L372">            }</span>
+        }
+<span class="nc bnc" id="L374" title="All 2 branches missed.">        if (course.getPreviewVideo() != null) {</span>
+            try {
+<span class="nc" id="L376">                fileStorageService.deleteFile(course.getPreviewVideo());</span>
+<span class="nc" id="L377">            } catch (IOException e) {</span>
+                // Log error but continue
+<span class="nc" id="L379">            }</span>
+        }
+        
+<span class="nc" id="L382">        courseRepository.delete(course);</span>
+<span class="nc" id="L383">    }</span>
+    
+    public void deleteAllCourses() {
+<span class="nc" id="L386">        User currentUser = getCurrentUser();</span>
+        // Only admins can delete all courses
+<span class="nc bnc" id="L388" title="All 2 branches missed.">        if (!currentUser.getAuthorities().stream().anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;))) {</span>
+<span class="nc" id="L389">            throw new RuntimeException(&quot;Only administrators can delete all courses&quot;);</span>
+        }
+        
+        // Delete courses one by one to handle cascade properly
+        // Skip courses with complaints and collect errors
+<span class="nc" id="L394">        List&lt;Course&gt; allCourses = courseRepository.findAll();</span>
+<span class="nc" id="L395">        List&lt;String&gt; errors = new java.util.ArrayList&lt;&gt;();</span>
+<span class="nc" id="L396">        int deletedCount = 0;</span>
+        
+<span class="nc bnc" id="L398" title="All 2 branches missed.">        for (Course course : allCourses) {</span>
+            try {
+                // Admin can delete courses even with complaints - complaints will be deleted automatically
+<span class="nc" id="L401">                deleteCourse(course.getId());</span>
+<span class="nc" id="L402">                deletedCount++;</span>
+<span class="nc" id="L403">            } catch (Exception e) {</span>
+<span class="nc" id="L404">                errors.add(&quot;Failed to delete course \&quot;&quot; + course.getTitle() + &quot;\&quot;: &quot; + e.getMessage());</span>
+<span class="nc" id="L405">            }</span>
+<span class="nc" id="L406">        }</span>
+        
+        // If there were errors, throw an exception with details
+<span class="nc bnc" id="L409" title="All 2 branches missed.">        if (!errors.isEmpty()) {</span>
+<span class="nc" id="L410">            String errorMessage = &quot;Deleted &quot; + deletedCount + &quot; course(s). &quot; + errors.size() + &quot; course(s) could not be deleted:\n&quot; + </span>
+<span class="nc" id="L411">                                  String.join(&quot;\n&quot;, errors);</span>
+<span class="nc" id="L412">            throw new RuntimeException(errorMessage);</span>
+        }
+<span class="nc" id="L414">    }</span>
+
+    private CourseDTO convertToDTO(Course course) {
+<span class="nc" id="L417">        CourseDTO dto = new CourseDTO();</span>
+<span class="nc" id="L418">        dto.setId(course.getId());</span>
+<span class="nc" id="L419">        dto.setTitle(course.getTitle());</span>
+<span class="nc" id="L420">        dto.setDescription(course.getDescription());</span>
+<span class="nc" id="L421">        dto.setShortDescription(course.getShortDescription());</span>
+<span class="nc" id="L422">        dto.setThumbnailImage(course.getThumbnailImage());</span>
+<span class="nc" id="L423">        dto.setPreviewVideo(course.getPreviewVideo());</span>
+<span class="nc" id="L424">        dto.setPrice(course.getPrice());</span>
+<span class="nc" id="L425">        dto.setLevel(course.getLevel());</span>
+<span class="nc" id="L426">        dto.setStatus(course.getStatus());</span>
+<span class="nc" id="L427">        dto.setCategory(course.getCategory());</span>
+<span class="nc" id="L428">        dto.setLanguage(course.getLanguage());</span>
+<span class="nc" id="L429">        dto.setCreatedAt(course.getCreatedAt());</span>
+<span class="nc" id="L430">        dto.setPublishedAt(course.getPublishedAt());</span>
+<span class="nc" id="L431">        dto.setTeacherName(course.getTeacher().getFirstName() + &quot; &quot; + course.getTeacher().getLastName());</span>
+<span class="nc" id="L432">        dto.setTeacherId(course.getTeacher().getId());</span>
+        
+<span class="nc bnc" id="L434" title="All 2 branches missed.">        if (course.getModules() != null) {</span>
+<span class="nc" id="L435">            dto.setModuleCount(course.getModules().size());</span>
+<span class="nc" id="L436">            dto.setLessonCount(course.getModules().stream()</span>
+<span class="nc bnc" id="L437" title="All 2 branches missed.">                    .mapToInt(module -&gt; module.getLessons() != null ? module.getLessons().size() : 0)</span>
+<span class="nc" id="L438">                    .sum());</span>
+        }
+        
+<span class="nc" id="L441">        return dto;</span>
+    }
+
+    public List&lt;String&gt; getCategories() {
+<span class="nc" id="L445">        return courseRepository.findAll().stream()</span>
+<span class="nc" id="L446">                .map(Course::getCategory)</span>
+<span class="nc bnc" id="L447" title="All 4 branches missed.">                .filter(category -&gt; category != null &amp;&amp; !category.trim().isEmpty())</span>
+<span class="nc" id="L448">                .distinct()</span>
+<span class="nc" id="L449">                .sorted()</span>
+<span class="nc" id="L450">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;String&gt; getTags() {
+        // For now, return a static list of common programming tags
+        // This can be enhanced later to extract from course descriptions or add a tags field
+<span class="nc" id="L456">        return List.of(</span>
+            &quot;JavaScript&quot;, &quot;React&quot;, &quot;Angular&quot;, &quot;Vue.js&quot;, &quot;Node.js&quot;,
+            &quot;Python&quot;, &quot;Java&quot;, &quot;Spring Boot&quot;, &quot;Django&quot;, &quot;Flask&quot;,
+            &quot;HTML&quot;, &quot;CSS&quot;, &quot;Tailwind CSS&quot;, &quot;Bootstrap&quot;,
+            &quot;TypeScript&quot;, &quot;PHP&quot;, &quot;Laravel&quot;, &quot;Symfony&quot;,
+            &quot;C#&quot;, &quot;.NET&quot;, &quot;ASP.NET&quot;,
+            &quot;Go&quot;, &quot;Rust&quot;, &quot;Kotlin&quot;, &quot;Swift&quot;,
+            &quot;Docker&quot;, &quot;Kubernetes&quot;, &quot;AWS&quot;, &quot;Azure&quot;,
+            &quot;MongoDB&quot;, &quot;PostgreSQL&quot;, &quot;MySQL&quot;,
+            &quot;Git&quot;, &quot;DevOps&quot;, &quot;CI/CD&quot;,
+            &quot;Machine Learning&quot;, &quot;Data Science&quot;, &quot;AI&quot;,
+            &quot;Mobile Development&quot;, &quot;Web Development&quot;, &quot;Backend&quot;, &quot;Frontend&quot;
+        );
+    }
+
+    private User getCurrentUser() {
+<span class="nc" id="L472">        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc" id="L473">        String email = authentication.getName();</span>
+<span class="nc" id="L474">        return userRepository.findByEmail(email)</span>
+<span class="nc" id="L475">                .orElseThrow(() -&gt; new RuntimeException(&quot;Current user not found&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

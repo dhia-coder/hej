@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnrollmentController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">EnrollmentController.java</span></div><h1>EnrollmentController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.EnrollmentResponseDto;
+import com.example.learning_service.entity.Enrollment;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.service.EnrollmentService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/enrollments&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class EnrollmentController {
+
+    private final EnrollmentService enrollmentService;
+    private final UserRepository userRepository;
+
+    @PostMapping(&quot;/enroll/{courseId}&quot;)
+    public ResponseEntity&lt;?&gt; enrollInCourse(@PathVariable Long courseId, @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L30">            Long actualUserId = getUserIdFromAuth(userId);</span>
+            
+<span class="nc" id="L32">            Enrollment enrollment = enrollmentService.enrollInCourse(actualUserId, courseId);</span>
+            
+            // Create a simple response DTO to avoid serialization issues
+<span class="nc" id="L35">            EnrollmentResponseDto response = new EnrollmentResponseDto();</span>
+<span class="nc" id="L36">            response.setId(enrollment.getId());</span>
+<span class="nc" id="L37">            response.setCourseId(enrollment.getCourse().getId());</span>
+<span class="nc" id="L38">            response.setCourseTitle(enrollment.getCourse().getTitle());</span>
+<span class="nc" id="L39">            response.setStudentId(enrollment.getStudent().getId());</span>
+<span class="nc" id="L40">            response.setStudentName(enrollment.getStudent().getFirstName() + &quot; &quot; + enrollment.getStudent().getLastName());</span>
+<span class="nc" id="L41">            response.setEnrolledAt(enrollment.getEnrolledAt());</span>
+<span class="nc" id="L42">            response.setProgress(enrollment.getProgress());</span>
+<span class="nc" id="L43">            response.setStatus(enrollment.getStatus().name());</span>
+<span class="nc" id="L44">            response.setSuccess(true);</span>
+<span class="nc" id="L45">            response.setMessage(&quot;Successfully enrolled in course&quot;);</span>
+            
+<span class="nc" id="L47">            return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+<span class="nc" id="L48">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L49">            EnrollmentResponseDto errorResponse = new EnrollmentResponseDto();</span>
+<span class="nc" id="L50">            errorResponse.setSuccess(false);</span>
+<span class="nc" id="L51">            errorResponse.setMessage(e.getMessage());</span>
+<span class="nc" id="L52">            return ResponseEntity.badRequest().body(errorResponse);</span>
+        }
+    }
+
+    @DeleteMapping(&quot;/unenroll/{courseId}&quot;)
+    public ResponseEntity&lt;?&gt; unenrollFromCourse(@PathVariable Long courseId, @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L59">            Long actualUserId = getUserIdFromAuth(userId);</span>
+            
+<span class="nc" id="L61">            enrollmentService.unenrollFromCourse(actualUserId, courseId);</span>
+<span class="nc" id="L62">            return ResponseEntity.noContent().build();</span>
+<span class="nc" id="L63">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L64">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @GetMapping(&quot;/my-enrollments&quot;)
+    public ResponseEntity&lt;List&lt;EnrollmentResponseDto&gt;&gt; getMyEnrollments(@RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L71">            Long actualUserId = getUserIdFromAuth(userId);</span>
+            
+<span class="nc" id="L73">            List&lt;Enrollment&gt; enrollments = enrollmentService.getUserEnrollments(actualUserId);</span>
+            
+            // Convert to DTOs to avoid serialization issues
+<span class="nc" id="L76">            List&lt;EnrollmentResponseDto&gt; enrollmentDtos = enrollments.stream()</span>
+<span class="nc" id="L77">                .map(enrollment -&gt; {</span>
+<span class="nc" id="L78">                    EnrollmentResponseDto dto = new EnrollmentResponseDto();</span>
+<span class="nc" id="L79">                    dto.setId(enrollment.getId());</span>
+<span class="nc" id="L80">                    dto.setCourseId(enrollment.getCourse().getId());</span>
+<span class="nc" id="L81">                    dto.setCourseTitle(enrollment.getCourse().getTitle());</span>
+<span class="nc" id="L82">                    dto.setStudentId(enrollment.getStudent().getId());</span>
+<span class="nc" id="L83">                    dto.setStudentName(enrollment.getStudent().getFirstName() + &quot; &quot; + enrollment.getStudent().getLastName());</span>
+<span class="nc" id="L84">                    dto.setEnrolledAt(enrollment.getEnrolledAt());</span>
+<span class="nc" id="L85">                    dto.setProgress(enrollment.getProgress());</span>
+<span class="nc" id="L86">                    dto.setStatus(enrollment.getStatus().name());</span>
+<span class="nc" id="L87">                    dto.setSuccess(true);</span>
+<span class="nc" id="L88">                    return dto;</span>
+                })
+<span class="nc" id="L90">                .toList();</span>
+                
+<span class="nc" id="L92">            return ResponseEntity.ok(enrollmentDtos);</span>
+<span class="nc" id="L93">        } catch (Exception e) {</span>
+<span class="nc" id="L94">            System.err.println(&quot;Error getting enrollments: &quot; + e.getMessage());</span>
+<span class="nc" id="L95">            e.printStackTrace();</span>
+<span class="nc" id="L96">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/check/{courseId}&quot;)
+    public ResponseEntity&lt;Map&lt;String, Boolean&gt;&gt; checkEnrollment(@PathVariable Long courseId, @RequestParam(required = false) Long userId) {
+        try {
+<span class="nc" id="L103">            Long actualUserId = getUserIdFromAuth(userId);</span>
+<span class="nc" id="L104">            System.out.println(&quot;Enrollment check - User ID: &quot; + actualUserId + &quot;, Course ID: &quot; + courseId);</span>
+            
+<span class="nc" id="L106">            boolean isEnrolled = enrollmentService.isUserEnrolled(actualUserId, courseId);</span>
+<span class="nc" id="L107">            System.out.println(&quot;Enrollment check result: &quot; + isEnrolled);</span>
+<span class="nc" id="L108">            return ResponseEntity.ok(Map.of(&quot;enrolled&quot;, isEnrolled));</span>
+<span class="nc" id="L109">        } catch (Exception e) {</span>
+<span class="nc" id="L110">            System.err.println(&quot;Error in enrollment check: &quot; + e.getMessage());</span>
+<span class="nc" id="L111">            e.printStackTrace();</span>
+<span class="nc" id="L112">            return ResponseEntity.ok(Map.of(&quot;enrolled&quot;, false));</span>
+        }
+    }
+
+    @PutMapping(&quot;/{enrollmentId}/progress&quot;)
+    public ResponseEntity&lt;?&gt; updateProgress(
+            @PathVariable Long enrollmentId, 
+            @RequestBody Map&lt;String, Double&gt; progressData) {
+        try {
+<span class="nc" id="L121">            Double progress = progressData.get(&quot;progress&quot;);</span>
+<span class="nc" id="L122">            Enrollment enrollment = enrollmentService.updateProgress(enrollmentId, progress);</span>
+<span class="nc" id="L123">            return ResponseEntity.ok(enrollment);</span>
+<span class="nc" id="L124">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L125">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    public ResponseEntity&lt;List&lt;Enrollment&gt;&gt; getCourseEnrollments(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L132">            List&lt;Enrollment&gt; enrollments = enrollmentService.getCourseEnrollments(courseId);</span>
+<span class="nc" id="L133">            return ResponseEntity.ok(enrollments);</span>
+<span class="nc" id="L134">        } catch (Exception e) {</span>
+<span class="nc" id="L135">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    // Public endpoint for enrollment count
+    @GetMapping(&quot;/course/{courseId}/count&quot;)
+    public ResponseEntity&lt;Map&lt;String, Long&gt;&gt; getCourseEnrollmentCount(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L143">            List&lt;Enrollment&gt; enrollments = enrollmentService.getCourseEnrollments(courseId);</span>
+<span class="nc" id="L144">            long count = enrollments.size();</span>
+<span class="nc" id="L145">            return ResponseEntity.ok(Map.of(&quot;count&quot;, count));</span>
+<span class="nc" id="L146">        } catch (Exception e) {</span>
+<span class="nc" id="L147">            return ResponseEntity.ok(Map.of(&quot;count&quot;, 0L));</span>
+        }
+    }
+
+    private Long getUserIdFromAuth(Long providedUserId) {
+<span class="nc bnc" id="L152" title="All 2 branches missed.">        if (providedUserId != null) {</span>
+<span class="nc" id="L153">            return providedUserId;</span>
+        }
+        
+<span class="nc" id="L156">        Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L157" title="All 6 branches missed.">        if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+            try {
+                // Try to parse as Long first (if it's a user ID)
+<span class="nc" id="L160">                return Long.parseLong(auth.getName());</span>
+<span class="nc" id="L161">            } catch (NumberFormatException e) {</span>
+                // If it's an email, find user by email
+<span class="nc" id="L163">                String email = auth.getName();</span>
+<span class="nc" id="L164">                System.out.println(&quot;Authentication name is email: &quot; + email);</span>
+<span class="nc" id="L165">                User user = userRepository.findByEmail(email).orElse(null);</span>
+<span class="nc bnc" id="L166" title="All 2 branches missed.">                if (user != null) {</span>
+<span class="nc" id="L167">                    System.out.println(&quot;Found user ID: &quot; + user.getId() + &quot; for email: &quot; + email);</span>
+<span class="nc" id="L168">                    return user.getId();</span>
+                } else {
+<span class="nc" id="L170">                    throw new RuntimeException(&quot;User not found for email: &quot; + email);</span>
+                }
+            }
+        } else {
+            // For testing purposes, use a default user ID
+<span class="nc" id="L175">            return 1L;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

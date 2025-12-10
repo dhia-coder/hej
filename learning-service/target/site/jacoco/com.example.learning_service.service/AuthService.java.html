@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">AuthService.java</span></div><h1>AuthService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.AuthRequest;
+import com.example.learning_service.dto.AuthResponse;
+import com.example.learning_service.dto.RegisterRequest;
+import com.example.learning_service.entity.Role;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.RoleRepository;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.security.JwtTokenProvider;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final AuthenticationManager authenticationManager;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider tokenProvider;
+
+    public AuthResponse login(AuthRequest request) {
+<span class="nc" id="L35">        System.out.println(&quot;AuthService.login called with email: &quot; + request.getEmail());</span>
+        try {
+<span class="nc" id="L37">            Authentication authentication = authenticationManager.authenticate(</span>
+<span class="nc" id="L38">                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())</span>
+            );
+<span class="nc" id="L40">            System.out.println(&quot;Authentication successful for: &quot; + request.getEmail());</span>
+<span class="nc" id="L41">        } catch (Exception e) {</span>
+<span class="nc" id="L42">            System.out.println(&quot;Authentication failed for: &quot; + request.getEmail() + &quot; - &quot; + e.getMessage());</span>
+<span class="nc" id="L43">            throw e;</span>
+<span class="nc" id="L44">        }</span>
+        
+<span class="nc" id="L46">        Authentication authentication = authenticationManager.authenticate(</span>
+<span class="nc" id="L47">                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())</span>
+        );
+
+<span class="nc" id="L50">        String accessToken = tokenProvider.generateToken(authentication);</span>
+<span class="nc" id="L51">        String refreshToken = tokenProvider.generateRefreshToken(request.getEmail());</span>
+
+<span class="nc" id="L53">        User user = userRepository.findByEmail(request.getEmail())</span>
+<span class="nc" id="L54">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+<span class="nc" id="L56">        Set&lt;String&gt; roles = user.getRoles().stream()</span>
+<span class="nc" id="L57">                .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L58">                .collect(Collectors.toSet());</span>
+
+<span class="nc" id="L60">        return new AuthResponse(</span>
+                accessToken,
+                refreshToken,
+                &quot;Bearer&quot;,
+<span class="nc" id="L64">                user.getId(),</span>
+<span class="nc" id="L65">                user.getEmail(),</span>
+<span class="nc" id="L66">                user.getFirstName(),</span>
+<span class="nc" id="L67">                user.getLastName(),</span>
+                roles
+        );
+    }
+
+    public AuthResponse register(RegisterRequest request) {
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        if (userRepository.existsByEmail(request.getEmail())) {</span>
+<span class="nc" id="L74">            throw new RuntimeException(&quot;Email is already taken!&quot;);</span>
+        }
+
+<span class="nc" id="L77">        User user = new User();</span>
+<span class="nc" id="L78">        user.setEmail(request.getEmail());</span>
+<span class="nc" id="L79">        user.setPassword(passwordEncoder.encode(request.getPassword()));</span>
+<span class="nc" id="L80">        user.setFirstName(request.getFirstName());</span>
+<span class="nc" id="L81">        user.setLastName(request.getLastName());</span>
+
+        // Default role is ETUDIANT
+<span class="nc" id="L84">        Role studentRole = roleRepository.findByName(Role.RoleName.ETUDIANT)</span>
+<span class="nc" id="L85">                .orElseThrow(() -&gt; new RuntimeException(&quot;Student role not found&quot;));</span>
+
+<span class="nc" id="L87">        Set&lt;Role&gt; roles = new HashSet&lt;&gt;();</span>
+<span class="nc" id="L88">        roles.add(studentRole);</span>
+<span class="nc" id="L89">        user.setRoles(roles);</span>
+
+<span class="nc" id="L91">        User savedUser = userRepository.save(user);</span>
+
+        // Generate tokens
+<span class="nc" id="L94">        Authentication authentication = authenticationManager.authenticate(</span>
+<span class="nc" id="L95">                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())</span>
+        );
+
+<span class="nc" id="L98">        String accessToken = tokenProvider.generateToken(authentication);</span>
+<span class="nc" id="L99">        String refreshToken = tokenProvider.generateRefreshToken(request.getEmail());</span>
+
+<span class="nc" id="L101">        Set&lt;String&gt; roleNames = savedUser.getRoles().stream()</span>
+<span class="nc" id="L102">                .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L103">                .collect(Collectors.toSet());</span>
+
+<span class="nc" id="L105">        return new AuthResponse(</span>
+                accessToken,
+                refreshToken,
+                &quot;Bearer&quot;,
+<span class="nc" id="L109">                savedUser.getId(),</span>
+<span class="nc" id="L110">                savedUser.getEmail(),</span>
+<span class="nc" id="L111">                savedUser.getFirstName(),</span>
+<span class="nc" id="L112">                savedUser.getLastName(),</span>
+                roleNames
+        );
+    }
+
+    public AuthResponse refreshToken(String refreshToken) {
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        if (tokenProvider.validateToken(refreshToken)) {</span>
+<span class="nc" id="L119">            String username = tokenProvider.getUsernameFromToken(refreshToken);</span>
+<span class="nc" id="L120">            User user = userRepository.findByEmail(username)</span>
+<span class="nc" id="L121">                    .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+<span class="nc" id="L123">            Authentication authentication = new UsernamePasswordAuthenticationToken(</span>
+<span class="nc" id="L124">                    user, null, user.getAuthorities()</span>
+            );
+
+<span class="nc" id="L127">            String newAccessToken = tokenProvider.generateToken(authentication);</span>
+<span class="nc" id="L128">            String newRefreshToken = tokenProvider.generateRefreshToken(username);</span>
+
+<span class="nc" id="L130">            Set&lt;String&gt; roles = user.getRoles().stream()</span>
+<span class="nc" id="L131">                    .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L132">                    .collect(Collectors.toSet());</span>
+
+<span class="nc" id="L134">            return new AuthResponse(</span>
+                    newAccessToken,
+                    newRefreshToken,
+                    &quot;Bearer&quot;,
+<span class="nc" id="L138">                    user.getId(),</span>
+<span class="nc" id="L139">                    user.getEmail(),</span>
+<span class="nc" id="L140">                    user.getFirstName(),</span>
+<span class="nc" id="L141">                    user.getLastName(),</span>
+                    roles
+            );
+        }
+<span class="nc" id="L145">        throw new RuntimeException(&quot;Invalid refresh token&quot;);</span>
+    }
+    
+    public Long getCurrentUserId() {
+<span class="nc" id="L149">        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L150" title="All 4 branches missed.">        if (authentication != null &amp;&amp; authentication.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {</span>
+<span class="nc" id="L151">            org.springframework.security.core.userdetails.UserDetails userDetails = </span>
+<span class="nc" id="L152">                (org.springframework.security.core.userdetails.UserDetails) authentication.getPrincipal();</span>
+<span class="nc" id="L153">            String email = userDetails.getUsername();</span>
+<span class="nc" id="L154">            Optional&lt;User&gt; user = userRepository.findByEmail(email);</span>
+<span class="nc" id="L155">            return user.map(User::getId).orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+        }
+<span class="nc" id="L157">        throw new RuntimeException(&quot;User not authenticated&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

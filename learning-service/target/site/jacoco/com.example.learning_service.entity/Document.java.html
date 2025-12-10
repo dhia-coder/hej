@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Document.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.entity</a> &gt; <span class="el_source">Document.java</span></div><h1>Document.java</h1><pre class="source lang-java linenums">package com.example.learning_service.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;pfe_documents&quot;)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;})
+public class Document {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;file_name&quot;, nullable = false)
+    private String fileName;
+
+    @Column(name = &quot;original_file_name&quot;, nullable = false)
+    private String originalFileName;
+
+    @Column(name = &quot;file_url&quot;, nullable = false)
+    private String fileUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;type&quot;, nullable = false)
+    private DocumentType documentType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;workflow_step&quot;)
+    private Application.WorkflowStep workflowStep;
+
+    @Column(name = &quot;description&quot;, columnDefinition = &quot;TEXT&quot;)
+    private String description;
+
+    @Column(name = &quot;file_size&quot;)
+    private Long fileSize;
+
+    @Column(name = &quot;upload_date&quot;, nullable = false)
+    private LocalDateTime uploadDate;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;subject_id&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;applications&quot;, &quot;documents&quot;, &quot;evaluation&quot;})
+    private PFESubject subject;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;uploaded_by&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;password&quot;, &quot;roles&quot;})
+    private User uploadedBy;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="nc" id="L60">        uploadDate = LocalDateTime.now();</span>
+<span class="nc" id="L61">    }</span>
+
+<span class="nc" id="L63">    public enum DocumentType {</span>
+<span class="nc" id="L64">        PROJECT,        // RAR file for project submission</span>
+<span class="nc" id="L65">        REPORT,         // PDF/DOCX for final report</span>
+<span class="nc" id="L66">        PRESENTATION,   // PowerPoint presentation</span>
+<span class="nc" id="L67">        OTHER          // Other supporting documents</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

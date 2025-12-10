@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuizController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">QuizController.java</span></div><h1>QuizController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.*;
+import com.example.learning_service.service.QuizService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+<span class="nc" id="L13">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/quizzes&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class QuizController {
+    
+    private final QuizService quizService;
+    
+    /**
+     * Générer un quiz avec IA (Admin ou Enseignant)
+     */
+    @PostMapping(&quot;/generate&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;QuizDto&gt; generateQuiz(@RequestBody GenerateQuizRequest request) {
+        try {
+<span class="nc" id="L29">            log.info(&quot;Generating quiz for course: {}&quot;, request.getCourseId());</span>
+<span class="nc" id="L30">            QuizDto quiz = quizService.generateQuizWithAI(request);</span>
+<span class="nc" id="L31">            log.info(&quot;Quiz generated successfully with {} questions&quot;, quiz.getTotalQuestions());</span>
+<span class="nc" id="L32">            return ResponseEntity.ok(quiz);</span>
+<span class="nc" id="L33">        } catch (Exception e) {</span>
+<span class="nc" id="L34">            log.error(&quot;Error generating quiz: &quot;, e);</span>
+<span class="nc" id="L35">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Approuver un quiz (Admin ou Enseignant propriétaire du cours)
+     */
+    @PostMapping(&quot;/{quizId}/approve&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;QuizDto&gt; approveQuiz(
+            @PathVariable Long quizId,
+            @RequestParam Long approvedBy) {
+        try {
+<span class="nc" id="L48">            log.info(&quot;Approving quiz: {} by user: {}&quot;, quizId, approvedBy);</span>
+<span class="nc" id="L49">            QuizDto quiz = quizService.approveQuiz(quizId, approvedBy);</span>
+<span class="nc" id="L50">            log.info(&quot;Quiz approved successfully&quot;);</span>
+<span class="nc" id="L51">            return ResponseEntity.ok(quiz);</span>
+<span class="nc" id="L52">        } catch (Exception e) {</span>
+<span class="nc" id="L53">            log.error(&quot;Error approving quiz: &quot;, e);</span>
+<span class="nc" id="L54">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Rejeter un quiz
+     */
+    @PostMapping(&quot;/{quizId}/reject&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;Void&gt; rejectQuiz(
+            @PathVariable Long quizId,
+            @RequestParam Long rejectedBy) {
+        try {
+<span class="nc" id="L67">            log.info(&quot;Rejecting quiz: {} by user: {}&quot;, quizId, rejectedBy);</span>
+<span class="nc" id="L68">            quizService.rejectQuiz(quizId, rejectedBy);</span>
+<span class="nc" id="L69">            log.info(&quot;Quiz rejected successfully&quot;);</span>
+<span class="nc" id="L70">            return ResponseEntity.ok().build();</span>
+<span class="nc" id="L71">        } catch (Exception e) {</span>
+<span class="nc" id="L72">            log.error(&quot;Error rejecting quiz: &quot;, e);</span>
+<span class="nc" id="L73">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir tous les quiz d'un cours (Admin/Enseignant)
+     */
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;List&lt;QuizDto&gt;&gt; getCourseQuizzes(
+            @PathVariable Long courseId,
+            @RequestParam(defaultValue = &quot;true&quot;) boolean includeQuestions) {
+        try {
+<span class="nc" id="L86">            log.info(&quot;Getting quizzes for course: {}, includeQuestions: {}&quot;, courseId, includeQuestions);</span>
+<span class="nc" id="L87">            List&lt;QuizDto&gt; quizzes = quizService.getCourseQuizzes(courseId, includeQuestions);</span>
+<span class="nc" id="L88">            log.info(&quot;Found {} quizzes for course {}&quot;, quizzes.size(), courseId);</span>
+<span class="nc" id="L89">            return ResponseEntity.ok(quizzes);</span>
+<span class="nc" id="L90">        } catch (Exception e) {</span>
+<span class="nc" id="L91">            log.error(&quot;Error getting course quizzes: &quot;, e);</span>
+<span class="nc" id="L92">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir les quiz approuvés d'un cours (Pour les étudiants)
+     */
+    @GetMapping(&quot;/course/{courseId}/approved&quot;)
+    public ResponseEntity&lt;List&lt;QuizDto&gt;&gt; getApprovedCourseQuizzes(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L102">            List&lt;QuizDto&gt; quizzes = quizService.getApprovedCourseQuizzes(courseId);</span>
+<span class="nc" id="L103">            return ResponseEntity.ok(quizzes);</span>
+<span class="nc" id="L104">        } catch (Exception e) {</span>
+<span class="nc" id="L105">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir un quiz par ID (Admin/Enseignant - avec réponses)
+     */
+    @GetMapping(&quot;/{quizId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;QuizDto&gt; getQuiz(@PathVariable Long quizId) {
+        try {
+<span class="nc" id="L116">            log.info(&quot;Getting quiz: {}&quot;, quizId);</span>
+<span class="nc" id="L117">            QuizDto quiz = quizService.getQuizById(quizId, true);</span>
+<span class="nc" id="L118">            return ResponseEntity.ok(quiz);</span>
+<span class="nc" id="L119">        } catch (Exception e) {</span>
+<span class="nc" id="L120">            log.error(&quot;Error getting quiz {}: &quot;, quizId, e);</span>
+<span class="nc" id="L121">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir un quiz pour un étudiant (sans les réponses)
+     */
+    @GetMapping(&quot;/{quizId}/student&quot;)
+    public ResponseEntity&lt;QuizDto&gt; getQuizForStudent(@PathVariable Long quizId) {
+        try {
+<span class="nc" id="L131">            QuizDto quiz = quizService.getQuizForStudent(quizId);</span>
+<span class="nc" id="L132">            return ResponseEntity.ok(quiz);</span>
+<span class="nc" id="L133">        } catch (Exception e) {</span>
+<span class="nc" id="L134">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+    
+    /**
+     * Commencer une tentative de quiz
+     */
+    @PostMapping(&quot;/{quizId}/start&quot;)
+    public ResponseEntity&lt;QuizAttemptDto&gt; startQuizAttempt(
+            @PathVariable Long quizId,
+            @RequestParam Long userId) {
+        try {
+<span class="nc" id="L146">            QuizAttemptDto attempt = quizService.startQuizAttempt(quizId, userId);</span>
+<span class="nc" id="L147">            return ResponseEntity.ok(attempt);</span>
+<span class="nc" id="L148">        } catch (Exception e) {</span>
+<span class="nc" id="L149">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Soumettre les réponses du quiz
+     */
+    @PostMapping(&quot;/attempts/submit&quot;)
+    public ResponseEntity&lt;QuizAttemptDto&gt; submitQuizAttempt(@RequestBody SubmitQuizRequest request) {
+        try {
+<span class="nc" id="L159">            QuizAttemptDto result = quizService.submitQuizAttempt(request);</span>
+<span class="nc" id="L160">            return ResponseEntity.ok(result);</span>
+<span class="nc" id="L161">        } catch (Exception e) {</span>
+<span class="nc" id="L162">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir toutes les tentatives de quiz d'un utilisateur
+     */
+    @GetMapping(&quot;/attempts/user/{userId}&quot;)
+    public ResponseEntity&lt;List&lt;QuizAttemptDto&gt;&gt; getUserQuizAttempts(@PathVariable Long userId) {
+        try {
+<span class="nc" id="L172">            List&lt;QuizAttemptDto&gt; attempts = quizService.getUserAllAttempts(userId);</span>
+<span class="nc" id="L173">            return ResponseEntity.ok(attempts);</span>
+<span class="nc" id="L174">        } catch (Exception e) {</span>
+<span class="nc" id="L175">            log.error(&quot;Error getting user quiz attempts: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L176">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir les tentatives d'un utilisateur pour un cours
+     */
+    @GetMapping(&quot;/attempts/user/{userId}/course/{courseId}&quot;)
+    public ResponseEntity&lt;List&lt;QuizAttemptDto&gt;&gt; getUserCourseAttempts(
+            @PathVariable Long userId,
+            @PathVariable Long courseId) {
+        try {
+<span class="nc" id="L188">            List&lt;QuizAttemptDto&gt; attempts = quizService.getUserCourseAttempts(userId, courseId);</span>
+<span class="nc" id="L189">            return ResponseEntity.ok(attempts);</span>
+<span class="nc" id="L190">        } catch (Exception e) {</span>
+<span class="nc" id="L191">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Vérifier si l'utilisateur a réussi le quiz du cours
+     */
+    @GetMapping(&quot;/check-passed/user/{userId}/course/{courseId}&quot;)
+    public ResponseEntity&lt;Boolean&gt; hasPassedCourseQuiz(
+            @PathVariable Long userId,
+            @PathVariable Long courseId) {
+        try {
+<span class="nc" id="L203">            boolean passed = quizService.hasPassedCourseQuiz(userId, courseId);</span>
+<span class="nc" id="L204">            return ResponseEntity.ok(passed);</span>
+<span class="nc" id="L205">        } catch (Exception e) {</span>
+<span class="nc" id="L206">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Vérifier si un cours a un quiz approuvé
+     */
+    @GetMapping(&quot;/course/{courseId}/has-quiz&quot;)
+    public ResponseEntity&lt;Boolean&gt; courseHasApprovedQuiz(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L216">            boolean hasQuiz = quizService.courseHasApprovedQuiz(courseId);</span>
+<span class="nc" id="L217">            return ResponseEntity.ok(hasQuiz);</span>
+<span class="nc" id="L218">        } catch (Exception e) {</span>
+<span class="nc" id="L219">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir le quiz approuvé d'un cours (pour redirection)
+     */
+    @GetMapping(&quot;/course/{courseId}/approved-quiz&quot;)
+    public ResponseEntity&lt;QuizDto&gt; getApprovedQuizForCourse(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L229">            return quizService.getApprovedQuizForCourse(courseId)</span>
+<span class="nc" id="L230">                .map(ResponseEntity::ok)</span>
+<span class="nc" id="L231">                .orElse(ResponseEntity.notFound().build());</span>
+<span class="nc" id="L232">        } catch (Exception e) {</span>
+<span class="nc" id="L233">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir les résultats détaillés d'une tentative de quiz
+     */
+    @GetMapping(&quot;/attempts/{attemptId}/results&quot;)
+    public ResponseEntity&lt;QuizAttemptDto&gt; getAttemptResults(@PathVariable Long attemptId) {
+<span class="nc" id="L242">        log.info(&quot;📊 GET /attempts/{}/results - Récupération des résultats de la tentative&quot;, attemptId);</span>
+        try {
+<span class="nc" id="L244">            QuizAttemptDto result = quizService.getAttemptResults(attemptId);</span>
+<span class="nc" id="L245">            log.info(&quot;✅ Résultats de la tentative {} récupérés avec succès&quot;, attemptId);</span>
+<span class="nc" id="L246">            return ResponseEntity.ok(result);</span>
+<span class="nc" id="L247">        } catch (Exception e) {</span>
+<span class="nc" id="L248">            log.error(&quot;❌ Erreur lors de la récupération des résultats de la tentative {}: {}&quot;, attemptId, e.getMessage(), e);</span>
+<span class="nc" id="L249">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir la dernière tentative réussie d'un utilisateur pour un cours
+     */
+    @GetMapping(&quot;/attempts/user/{userId}/course/{courseId}/last-passed&quot;)
+    public ResponseEntity&lt;QuizAttemptDto&gt; getLastPassedAttempt(
+            @PathVariable Long userId,
+            @PathVariable Long courseId) {
+<span class="nc" id="L260">        log.info(&quot;🏆 GET /attempts/user/{}/course/{}/last-passed&quot;, userId, courseId);</span>
+        try {
+<span class="nc" id="L262">            QuizAttemptDto lastPassed = quizService.getLastPassedAttempt(userId, courseId);</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">            if (lastPassed != null) {</span>
+<span class="nc" id="L264">                log.info(&quot;✅ Dernière tentative réussie trouvée pour l'utilisateur {} sur le cours {}&quot;, userId, courseId);</span>
+<span class="nc" id="L265">                return ResponseEntity.ok(lastPassed);</span>
+            } else {
+<span class="nc" id="L267">                log.info(&quot;ℹ️ Aucune tentative réussie trouvée pour l'utilisateur {} sur le cours {}&quot;, userId, courseId);</span>
+<span class="nc" id="L268">                return ResponseEntity.notFound().build();</span>
+            }
+<span class="nc" id="L270">        } catch (Exception e) {</span>
+<span class="nc" id="L271">            log.error(&quot;❌ Erreur lors de la récupération de la dernière tentative réussie: {}&quot;, e.getMessage(), e);</span>
+<span class="nc" id="L272">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir tous les résultats de quiz pour un cours (Admin/Enseignant)
+     */
+    @GetMapping(&quot;/results/course/{courseId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;List&lt;QuizAttemptDto&gt;&gt; getAllCourseQuizResults(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L283">            log.info(&quot;Getting quiz results for course: {}&quot;, courseId);</span>
+<span class="nc" id="L284">            List&lt;QuizAttemptDto&gt; results = quizService.getAllCourseQuizResults(courseId);</span>
+<span class="nc" id="L285">            log.info(&quot;Found {} results for course {}&quot;, results.size(), courseId);</span>
+<span class="nc" id="L286">            return ResponseEntity.ok(results);</span>
+<span class="nc" id="L287">        } catch (Exception e) {</span>
+<span class="nc" id="L288">            log.error(&quot;Error getting course quiz results: &quot;, e);</span>
+<span class="nc" id="L289">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    /**
+     * Obtenir tous les résultats d'un quiz spécifique (Admin/Enseignant)
+     */
+    @GetMapping(&quot;/results/quiz/{quizId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;List&lt;QuizAttemptDto&gt;&gt; getAllQuizResults(@PathVariable Long quizId) {
+        try {
+<span class="nc" id="L300">            log.info(&quot;Getting results for quiz: {}&quot;, quizId);</span>
+<span class="nc" id="L301">            List&lt;QuizAttemptDto&gt; results = quizService.getAllQuizResults(quizId);</span>
+<span class="nc" id="L302">            log.info(&quot;Found {} results for quiz {}&quot;, results.size(), quizId);</span>
+<span class="nc" id="L303">            return ResponseEntity.ok(results);</span>
+<span class="nc" id="L304">        } catch (Exception e) {</span>
+<span class="nc" id="L305">            log.error(&quot;Error getting quiz results: &quot;, e);</span>
+<span class="nc" id="L306">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

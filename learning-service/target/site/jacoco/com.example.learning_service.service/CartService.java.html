@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CartService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">CartService.java</span></div><h1>CartService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.AddToCartRequest;
+import com.example.learning_service.dto.CartDto;
+import com.example.learning_service.entity.*;
+import com.example.learning_service.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+<span class="nc" id="L21">public class CartService {</span>
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
+
+    @Autowired
+    private CourseRepository courseRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    public CartDto getCartByUserId(Long userId) {
+<span class="nc" id="L42">        Optional&lt;Cart&gt; cartOpt = cartRepository.findByUserId(userId);</span>
+        
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        if (cartOpt.isEmpty()) {</span>
+            // Create a new cart if it doesn't exist
+<span class="nc" id="L46">            User user = userRepository.findById(userId)</span>
+<span class="nc" id="L47">                    .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+<span class="nc" id="L48">            Cart newCart = new Cart();</span>
+<span class="nc" id="L49">            newCart.setUser(user);</span>
+<span class="nc" id="L50">            newCart.setItems(new HashSet&lt;&gt;());</span>
+<span class="nc" id="L51">            cartRepository.save(newCart);</span>
+<span class="nc" id="L52">            return convertToDto(newCart);</span>
+        }
+        
+<span class="nc" id="L55">        return convertToDto(cartOpt.get());</span>
+    }
+
+    @Transactional
+    public CartDto addToCart(Long userId, AddToCartRequest request) {
+<span class="nc" id="L60">        Course course = courseRepository.findById(request.getCourseId())</span>
+<span class="nc" id="L61">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+
+        // Check if user is already enrolled in this course
+<span class="nc" id="L64">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L65">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+<span class="nc" id="L67">        boolean alreadyEnrolled = enrollmentRepository.existsByStudentIdAndCourseId(userId, request.getCourseId());</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        if (alreadyEnrolled) {</span>
+<span class="nc" id="L69">            throw new RuntimeException(&quot;You are already enrolled in this course&quot;);</span>
+        }
+
+        // Check if user has a completed order for this course (purchased but not yet enrolled)
+<span class="nc" id="L73">        boolean hasCompletedOrder = orderRepository.existsByUserIdAndCourseIdAndStatus(</span>
+<span class="nc" id="L74">                userId, request.getCourseId(), Order.OrderStatus.COMPLETED);</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">        if (hasCompletedOrder) {</span>
+<span class="nc" id="L76">            throw new RuntimeException(&quot;You have already purchased this course&quot;);</span>
+        }
+
+<span class="nc" id="L79">        Cart cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L80">                .orElseGet(() -&gt; {</span>
+<span class="nc" id="L81">                    Cart newCart = new Cart();</span>
+<span class="nc" id="L82">                    newCart.setUser(user);</span>
+<span class="nc" id="L83">                    newCart.setItems(new HashSet&lt;&gt;());</span>
+<span class="nc" id="L84">                    return cartRepository.save(newCart);</span>
+                });
+
+        // Check if course is already in cart
+<span class="nc" id="L88">        Optional&lt;CartItem&gt; existingItem = cartItemRepository.findByCartAndCourse(cart, course);</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (existingItem.isPresent()) {</span>
+<span class="nc" id="L90">            throw new RuntimeException(&quot;Course is already in your cart&quot;);</span>
+        }
+
+        // Add new item to cart
+<span class="nc" id="L94">        CartItem cartItem = new CartItem();</span>
+<span class="nc" id="L95">        cartItem.setCart(cart);</span>
+<span class="nc" id="L96">        cartItem.setCourse(course);</span>
+<span class="nc" id="L97">        cartItem.setPrice(course.getPrice());</span>
+<span class="nc" id="L98">        cartItem.setAddedAt(LocalDateTime.now());</span>
+<span class="nc" id="L99">        cartItemRepository.save(cartItem);</span>
+
+<span class="nc" id="L101">        return getCartByUserId(userId);</span>
+    }
+
+    @Transactional
+    public void removeFromCart(Long userId, Long cartItemId) {
+<span class="nc" id="L106">        Cart cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L107">                .orElseThrow(() -&gt; new RuntimeException(&quot;Cart not found&quot;));</span>
+        
+<span class="nc" id="L109">        CartItem item = cartItemRepository.findById(cartItemId)</span>
+<span class="nc" id="L110">                .orElseThrow(() -&gt; new RuntimeException(&quot;Cart item not found&quot;));</span>
+
+<span class="nc bnc" id="L112" title="All 2 branches missed.">        if (!item.getCart().getId().equals(cart.getId())) {</span>
+<span class="nc" id="L113">            throw new RuntimeException(&quot;Cart item does not belong to this cart&quot;);</span>
+        }
+
+<span class="nc" id="L116">        cartItemRepository.delete(item);</span>
+<span class="nc" id="L117">    }</span>
+
+    @Transactional
+    public void clearCart(Long userId) {
+<span class="nc" id="L121">        Cart cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L122">                .orElseThrow(() -&gt; new RuntimeException(&quot;Cart not found&quot;));</span>
+        
+<span class="nc" id="L124">        cartItemRepository.deleteByCart(cart);</span>
+<span class="nc" id="L125">    }</span>
+
+    private CartDto convertToDto(Cart cart) {
+<span class="nc" id="L128">        CartDto dto = new CartDto();</span>
+<span class="nc" id="L129">        dto.setId(cart.getId());</span>
+<span class="nc" id="L130">        dto.setUserId(cart.getUser().getId());</span>
+<span class="nc" id="L131">        dto.setCreatedAt(cart.getCreatedAt());</span>
+<span class="nc" id="L132">        dto.setUpdatedAt(cart.getUpdatedAt());</span>
+
+<span class="nc" id="L134">        BigDecimal total = BigDecimal.ZERO;</span>
+<span class="nc" id="L135">        Set&lt;CartDto.CartItemDto&gt; itemDtos = new HashSet&lt;&gt;();</span>
+        
+        // Fetch cart items explicitly to avoid lazy loading issues
+<span class="nc" id="L138">        List&lt;CartItem&gt; items = cartItemRepository.findByCart(cart);</span>
+        
+<span class="nc bnc" id="L140" title="All 2 branches missed.">        if (items != null) {</span>
+<span class="nc bnc" id="L141" title="All 2 branches missed.">            for (CartItem item : items) {</span>
+<span class="nc" id="L142">                total = total.add(item.getPrice());</span>
+                
+<span class="nc" id="L144">                CartDto.CartItemDto itemDto = new CartDto.CartItemDto();</span>
+<span class="nc" id="L145">                itemDto.setId(item.getId());</span>
+<span class="nc" id="L146">                itemDto.setCourseId(item.getCourse().getId());</span>
+<span class="nc" id="L147">                itemDto.setCourseTitle(item.getCourse().getTitle());</span>
+<span class="nc" id="L148">                itemDto.setCoursePrice(item.getCourse().getPrice());</span>
+<span class="nc" id="L149">                itemDto.setPrice(item.getPrice());</span>
+<span class="nc" id="L150">                itemDto.setThumbnailImage(item.getCourse().getThumbnailImage());</span>
+<span class="nc" id="L151">                itemDto.setAddedAt(item.getAddedAt());</span>
+<span class="nc" id="L152">                itemDtos.add(itemDto);</span>
+<span class="nc" id="L153">            }</span>
+        }
+        
+<span class="nc" id="L156">        dto.setItems(itemDtos);</span>
+<span class="nc" id="L157">        dto.setTotalAmount(total);</span>
+        
+<span class="nc" id="L159">        return dto;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

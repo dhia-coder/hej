@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LessonService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">LessonService.java</span></div><h1>LessonService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.LessonRequest;
+import com.example.learning_service.entity.Lesson;
+import com.example.learning_service.entity.Module;
+import com.example.learning_service.repository.LessonRepository;
+import com.example.learning_service.repository.ModuleRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+<span class="nc" id="L18">@Slf4j</span>
+public class LessonService {
+    
+    private final LessonRepository lessonRepository;
+    private final ModuleRepository moduleRepository;
+    
+    public Lesson createLesson(LessonRequest request) {
+<span class="nc" id="L25">        Module module = moduleRepository.findById(request.getModuleId())</span>
+<span class="nc" id="L26">                .orElseThrow(() -&gt; new RuntimeException(&quot;Module not found&quot;));</span>
+        
+<span class="nc" id="L28">        Lesson lesson = new Lesson();</span>
+<span class="nc" id="L29">        lesson.setTitle(request.getTitle());</span>
+<span class="nc" id="L30">        lesson.setDescription(request.getDescription());</span>
+<span class="nc" id="L31">        lesson.setModule(module);</span>
+<span class="nc" id="L32">        lesson.setType(request.getType());</span>
+<span class="nc" id="L33">        lesson.setVideoUrl(request.getVideoUrl());</span>
+<span class="nc" id="L34">        lesson.setVideoFileName(request.getVideoFileName());</span>
+<span class="nc" id="L35">        lesson.setVideoDuration(request.getVideoDuration());</span>
+<span class="nc" id="L36">        lesson.setContent(request.getContent());</span>
+<span class="nc" id="L37">        lesson.setAttachmentUrl(request.getAttachmentUrl());</span>
+<span class="nc" id="L38">        lesson.setAttachmentFileName(request.getAttachmentFileName());</span>
+<span class="nc" id="L39">        lesson.setFree(request.isFree());</span>
+        
+        // Set order index
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        if (request.getOrderIndex() != null) {</span>
+<span class="nc" id="L43">            lesson.setOrderIndex(request.getOrderIndex());</span>
+        } else {
+<span class="nc" id="L45">            Long lessonCount = lessonRepository.countByModuleId(request.getModuleId());</span>
+<span class="nc" id="L46">            lesson.setOrderIndex(lessonCount.intValue());</span>
+        }
+        
+<span class="nc" id="L49">        return lessonRepository.save(lesson);</span>
+    }
+    
+    public Lesson updateLesson(Long id, LessonRequest request) {
+<span class="nc" id="L53">        log.info(&quot;=== LessonService.updateLesson ===&quot;);</span>
+<span class="nc" id="L54">        log.info(&quot;Lesson ID: {}&quot;, id);</span>
+<span class="nc" id="L55">        log.info(&quot;Request - videoUrl: {}, videoFileName: {}, videoDuration: {}&quot;, </span>
+<span class="nc" id="L56">            request.getVideoUrl(), request.getVideoFileName(), request.getVideoDuration());</span>
+        
+<span class="nc" id="L58">        Lesson lesson = lessonRepository.findById(id)</span>
+<span class="nc" id="L59">                .orElseThrow(() -&gt; {</span>
+<span class="nc" id="L60">                    log.error(&quot;Lesson not found with ID: {}&quot;, id);</span>
+<span class="nc" id="L61">                    return new RuntimeException(&quot;Lesson not found&quot;);</span>
+                });
+        
+<span class="nc" id="L64">        log.info(&quot;Existing lesson before update - videoUrl: {}, videoFileName: {}, videoDuration: {}&quot;, </span>
+<span class="nc" id="L65">            lesson.getVideoUrl(), lesson.getVideoFileName(), lesson.getVideoDuration());</span>
+        
+<span class="nc" id="L67">        lesson.setTitle(request.getTitle());</span>
+<span class="nc" id="L68">        lesson.setDescription(request.getDescription());</span>
+<span class="nc" id="L69">        lesson.setType(request.getType());</span>
+        
+        // Only update video fields if they are provided (not null)
+        // This preserves existing video information when editing other fields
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        if (request.getVideoUrl() != null) {</span>
+<span class="nc" id="L74">            log.info(&quot;Updating videoUrl from '{}' to '{}'&quot;, lesson.getVideoUrl(), request.getVideoUrl());</span>
+<span class="nc" id="L75">            lesson.setVideoUrl(request.getVideoUrl());</span>
+        } else {
+<span class="nc" id="L77">            log.info(&quot;videoUrl is null in request - keeping existing: {}&quot;, lesson.getVideoUrl());</span>
+        }
+        
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (request.getVideoFileName() != null) {</span>
+<span class="nc" id="L81">            log.info(&quot;Updating videoFileName from '{}' to '{}'&quot;, lesson.getVideoFileName(), request.getVideoFileName());</span>
+<span class="nc" id="L82">            lesson.setVideoFileName(request.getVideoFileName());</span>
+        } else {
+<span class="nc" id="L84">            log.info(&quot;videoFileName is null in request - keeping existing: {}&quot;, lesson.getVideoFileName());</span>
+        }
+        
+<span class="nc bnc" id="L87" title="All 2 branches missed.">        if (request.getVideoDuration() != null) {</span>
+<span class="nc" id="L88">            log.info(&quot;Updating videoDuration from '{}' to '{}'&quot;, lesson.getVideoDuration(), request.getVideoDuration());</span>
+<span class="nc" id="L89">            lesson.setVideoDuration(request.getVideoDuration());</span>
+        } else {
+<span class="nc" id="L91">            log.info(&quot;videoDuration is null in request - keeping existing: {}&quot;, lesson.getVideoDuration());</span>
+        }
+        
+        // Only update content if provided
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        if (request.getContent() != null) {</span>
+<span class="nc" id="L96">            lesson.setContent(request.getContent());</span>
+        }
+        
+        // Only update attachment fields if provided
+<span class="nc bnc" id="L100" title="All 2 branches missed.">        if (request.getAttachmentUrl() != null) {</span>
+<span class="nc" id="L101">            lesson.setAttachmentUrl(request.getAttachmentUrl());</span>
+        }
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (request.getAttachmentFileName() != null) {</span>
+<span class="nc" id="L104">            lesson.setAttachmentFileName(request.getAttachmentFileName());</span>
+        }
+        
+<span class="nc" id="L107">        lesson.setFree(request.isFree());</span>
+        
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        if (request.getOrderIndex() != null) {</span>
+<span class="nc" id="L110">            lesson.setOrderIndex(request.getOrderIndex());</span>
+        }
+        
+<span class="nc" id="L113">        Lesson savedLesson = lessonRepository.save(lesson);</span>
+<span class="nc" id="L114">        log.info(&quot;Lesson saved - ID: {}, videoUrl: {}, videoFileName: {}, videoDuration: {}&quot;, </span>
+<span class="nc" id="L115">            savedLesson.getId(), savedLesson.getVideoUrl(), savedLesson.getVideoFileName(), savedLesson.getVideoDuration());</span>
+        
+<span class="nc" id="L117">        return savedLesson;</span>
+    }
+    
+    public void deleteLesson(Long id) {
+<span class="nc" id="L121">        lessonRepository.deleteById(id);</span>
+<span class="nc" id="L122">    }</span>
+    
+    public List&lt;Lesson&gt; getLessonsByModule(Long moduleId) {
+<span class="nc" id="L125">        return lessonRepository.findByModuleIdOrderByOrderIndex(moduleId);</span>
+    }
+    
+    public List&lt;Lesson&gt; getLessonsByCourse(Long courseId) {
+<span class="nc" id="L129">        return lessonRepository.findByCourseIdOrderByModuleAndLesson(courseId);</span>
+    }
+    
+    public Lesson getLessonById(Long id) {
+<span class="nc" id="L133">        return lessonRepository.findById(id)</span>
+<span class="nc" id="L134">                .orElseThrow(() -&gt; new RuntimeException(&quot;Lesson not found&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

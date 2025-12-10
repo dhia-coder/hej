@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ModuleService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">ModuleService.java</span></div><h1>ModuleService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.ModuleRequest;
+import com.example.learning_service.entity.Course;
+import com.example.learning_service.entity.Module;
+import com.example.learning_service.repository.CourseRepository;
+import com.example.learning_service.repository.ModuleRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ModuleService {
+    
+    private final ModuleRepository moduleRepository;
+    private final CourseRepository courseRepository;
+    
+    public Module createModule(ModuleRequest request) {
+<span class="nc" id="L23">        Course course = courseRepository.findById(request.getCourseId())</span>
+<span class="nc" id="L24">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L26">        Module module = new Module();</span>
+<span class="nc" id="L27">        module.setTitle(request.getTitle());</span>
+<span class="nc" id="L28">        module.setDescription(request.getDescription());</span>
+<span class="nc" id="L29">        module.setCourse(course);</span>
+        
+        // Set order index
+<span class="nc bnc" id="L32" title="All 2 branches missed.">        if (request.getOrderIndex() != null) {</span>
+<span class="nc" id="L33">            module.setOrderIndex(request.getOrderIndex());</span>
+        } else {
+<span class="nc" id="L35">            Long moduleCount = moduleRepository.countByCourseId(request.getCourseId());</span>
+<span class="nc" id="L36">            module.setOrderIndex(moduleCount.intValue());</span>
+        }
+        
+<span class="nc" id="L39">        return moduleRepository.save(module);</span>
+    }
+    
+    public Module updateModule(Long id, ModuleRequest request) {
+<span class="nc" id="L43">        Module module = moduleRepository.findById(id)</span>
+<span class="nc" id="L44">                .orElseThrow(() -&gt; new RuntimeException(&quot;Module not found&quot;));</span>
+        
+<span class="nc" id="L46">        module.setTitle(request.getTitle());</span>
+<span class="nc" id="L47">        module.setDescription(request.getDescription());</span>
+        
+<span class="nc bnc" id="L49" title="All 2 branches missed.">        if (request.getOrderIndex() != null) {</span>
+<span class="nc" id="L50">            module.setOrderIndex(request.getOrderIndex());</span>
+        }
+        
+<span class="nc" id="L53">        return moduleRepository.save(module);</span>
+    }
+    
+    public void deleteModule(Long id) {
+<span class="nc" id="L57">        moduleRepository.deleteById(id);</span>
+<span class="nc" id="L58">    }</span>
+    
+    public List&lt;Module&gt; getModulesByCourse(Long courseId) {
+<span class="nc" id="L61">        return moduleRepository.findByCourseIdOrderByOrderIndex(courseId);</span>
+    }
+    
+    public Module getModuleById(Long id) {
+<span class="nc" id="L65">        return moduleRepository.findById(id)</span>
+<span class="nc" id="L66">                .orElseThrow(() -&gt; new RuntimeException(&quot;Module not found&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

@@ -1,0 +1,812 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PFEService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">PFEService.java</span></div><h1>PFEService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.*;
+import com.example.learning_service.entity.*;
+import com.example.learning_service.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class PFEService {
+
+    private final PFESubjectRepository pfeSubjectRepository;
+    private final ApplicationRepository applicationRepository;
+    private final EvaluationRepository evaluationRepository;
+    private final DocumentRepository documentRepository;
+    private final UserRepository userRepository;
+
+    // PFE Subject operations
+    public PFESubjectDto createSubject(CreatePFESubjectRequest request, Long createdById) {
+<span class="nc bnc" id="L37" title="All 2 branches missed.">        if (request == null) {</span>
+<span class="nc" id="L38">            throw new RuntimeException(&quot;Request cannot be null&quot;);</span>
+        }
+<span class="nc bnc" id="L40" title="All 4 branches missed.">        if (request.getTitle() == null || request.getTitle().trim().isEmpty()) {</span>
+<span class="nc" id="L41">            throw new RuntimeException(&quot;Title is required&quot;);</span>
+        }
+<span class="nc bnc" id="L43" title="All 4 branches missed.">        if (request.getDescription() == null || request.getDescription().trim().isEmpty()) {</span>
+<span class="nc" id="L44">            throw new RuntimeException(&quot;Description is required&quot;);</span>
+        }
+        
+<span class="nc" id="L47">        User creator = userRepository.findById(createdById)</span>
+<span class="nc" id="L48">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found with ID: &quot; + createdById));</span>
+
+<span class="nc" id="L50">        PFESubject subject = new PFESubject();</span>
+<span class="nc" id="L51">        subject.setTitle(request.getTitle().trim());</span>
+<span class="nc" id="L52">        subject.setDescription(request.getDescription().trim());</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">        subject.setRequirements(request.getRequirements() != null ? request.getRequirements().trim() : null);</span>
+<span class="nc" id="L54">        subject.setCreatedBy(creator);</span>
+<span class="nc" id="L55">        subject.setStatus(PFESubject.PFEStatus.OPEN);</span>
+
+<span class="nc" id="L57">        PFESubject savedSubject = pfeSubjectRepository.save(subject);</span>
+<span class="nc" id="L58">        return convertToPFESubjectDto(savedSubject);</span>
+    }
+
+    public List&lt;PFESubjectDto&gt; getAllSubjects() {
+<span class="nc" id="L62">        return pfeSubjectRepository.findAllByOrderByCreatedAtDesc()</span>
+<span class="nc" id="L63">                .stream()</span>
+<span class="nc" id="L64">                .map(this::convertToPFESubjectDto)</span>
+<span class="nc" id="L65">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;PFESubjectDto&gt; getOpenSubjects() {
+<span class="nc" id="L69">        return pfeSubjectRepository.findAll()</span>
+<span class="nc" id="L70">                .stream()</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                .filter(subject -&gt; subject.getStatus() != PFESubject.PFEStatus.COMPLETED)</span>
+<span class="nc" id="L72">                .sorted((a, b) -&gt; b.getCreatedAt().compareTo(a.getCreatedAt()))</span>
+<span class="nc" id="L73">                .map(this::convertToPFESubjectDto)</span>
+<span class="nc" id="L74">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;PFESubjectDto&gt; getSubjectsByCreator(Long creatorId) {
+<span class="nc" id="L78">        return pfeSubjectRepository.findByCreatedByIdOrderByCreatedAtDesc(creatorId)</span>
+<span class="nc" id="L79">                .stream()</span>
+<span class="nc" id="L80">                .map(this::convertToPFESubjectDto)</span>
+<span class="nc" id="L81">                .collect(Collectors.toList());</span>
+    }
+
+    public PFESubjectDto getSubjectById(Long id) {
+<span class="nc" id="L85">        PFESubject subject = pfeSubjectRepository.findById(id)</span>
+<span class="nc" id="L86">                .orElseThrow(() -&gt; new RuntimeException(&quot;PFE Subject not found&quot;));</span>
+<span class="nc" id="L87">        return convertToPFESubjectDto(subject);</span>
+    }
+
+    public PFESubjectDto updateSubject(Long id, CreatePFESubjectRequest request, Long userId) {
+<span class="nc" id="L91">        PFESubject subject = pfeSubjectRepository.findById(id)</span>
+<span class="nc" id="L92">                .orElseThrow(() -&gt; new RuntimeException(&quot;PFE Subject not found&quot;));</span>
+
+        // Check if user is admin
+<span class="nc" id="L95">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L96">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+<span class="nc" id="L97">        boolean isAdmin = user.getAuthorities().stream()</span>
+<span class="nc" id="L98">                .anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;));</span>
+
+        // Teachers can only update their own subjects, admins can update any
+<span class="nc bnc" id="L101" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !subject.getCreatedBy().getId().equals(userId)) {</span>
+<span class="nc" id="L102">            throw new RuntimeException(&quot;You can only update your own subjects&quot;);</span>
+        }
+
+<span class="nc" id="L105">        subject.setTitle(request.getTitle());</span>
+<span class="nc" id="L106">        subject.setDescription(request.getDescription());</span>
+<span class="nc" id="L107">        subject.setRequirements(request.getRequirements());</span>
+
+<span class="nc" id="L109">        PFESubject updatedSubject = pfeSubjectRepository.save(subject);</span>
+<span class="nc" id="L110">        return convertToPFESubjectDto(updatedSubject);</span>
+    }
+
+    public void deleteSubject(Long id, Long userId) {
+<span class="nc" id="L114">        PFESubject subject = pfeSubjectRepository.findById(id)</span>
+<span class="nc" id="L115">                .orElseThrow(() -&gt; new RuntimeException(&quot;PFE Subject not found&quot;));</span>
+
+        // Check if user is admin
+<span class="nc" id="L118">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L119">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+<span class="nc" id="L120">        boolean isAdmin = user.getAuthorities().stream()</span>
+<span class="nc" id="L121">                .anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;));</span>
+
+        // Teachers can only delete their own subjects, admins can delete any
+<span class="nc bnc" id="L124" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !subject.getCreatedBy().getId().equals(userId)) {</span>
+<span class="nc" id="L125">            throw new RuntimeException(&quot;You can only delete your own subjects&quot;);</span>
+        }
+
+<span class="nc" id="L128">        pfeSubjectRepository.delete(subject);</span>
+<span class="nc" id="L129">    }</span>
+
+    // Application operations
+    public ApplicationDto applyToSubject(Long subjectId, CreateApplicationRequest request, MultipartFile cvFile, Long studentId) throws IOException {
+<span class="nc" id="L133">        PFESubject subject = pfeSubjectRepository.findById(subjectId)</span>
+<span class="nc" id="L134">                .orElseThrow(() -&gt; new RuntimeException(&quot;PFE Subject not found&quot;));</span>
+
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        if (subject.getStatus() == PFESubject.PFEStatus.COMPLETED) {</span>
+<span class="nc" id="L137">            throw new RuntimeException(&quot;This subject is no longer open for applications&quot;);</span>
+        }
+
+<span class="nc" id="L140">        User student = userRepository.findById(studentId)</span>
+<span class="nc" id="L141">                .orElseThrow(() -&gt; new RuntimeException(&quot;Student not found&quot;));</span>
+
+        // Check if student already applied
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (applicationRepository.existsByStudentIdAndSubjectId(studentId, subjectId)) {</span>
+<span class="nc" id="L145">            throw new RuntimeException(&quot;You have already applied to this subject&quot;);</span>
+        }
+
+<span class="nc" id="L148">        Application application = new Application();</span>
+<span class="nc" id="L149">        application.setStudent(student);</span>
+<span class="nc" id="L150">        application.setSubject(subject);</span>
+<span class="nc" id="L151">        application.setMotivation(request.getMotivation());</span>
+<span class="nc" id="L152">        application.setStatus(Application.ApplicationStatus.PENDING);</span>
+
+        // Handle CV file upload if provided
+<span class="nc bnc" id="L155" title="All 4 branches missed.">        if (cvFile != null &amp;&amp; !cvFile.isEmpty()) {</span>
+<span class="nc" id="L156">            String cvInfo = saveCVFile(cvFile, subjectId, studentId);</span>
+<span class="nc" id="L157">            String[] cvParts = cvInfo.split(&quot;\\|&quot;);</span>
+<span class="nc" id="L158">            application.setCvFileName(cvParts[0]);</span>
+<span class="nc" id="L159">            application.setCvFileUrl(cvParts[1]);</span>
+<span class="nc" id="L160">            application.setCvOriginalFileName(cvParts[2]);</span>
+        }
+
+<span class="nc" id="L163">        Application savedApplication = applicationRepository.save(application);</span>
+<span class="nc" id="L164">        return convertToApplicationDto(savedApplication);</span>
+    }
+
+    private String saveCVFile(MultipartFile file, Long subjectId, Long studentId) throws IOException {
+        // Validate file type (PDF only for CV)
+<span class="nc" id="L169">        String originalFilename = file.getOriginalFilename();</span>
+<span class="nc bnc" id="L170" title="All 4 branches missed.">        if (originalFilename == null || !originalFilename.toLowerCase().endsWith(&quot;.pdf&quot;)) {</span>
+<span class="nc" id="L171">            throw new RuntimeException(&quot;CV must be a PDF file&quot;);</span>
+        }
+
+        // Validate file size (max 5MB)
+<span class="nc bnc" id="L175" title="All 2 branches missed.">        if (file.getSize() &gt; 5 * 1024 * 1024) {</span>
+<span class="nc" id="L176">            throw new RuntimeException(&quot;CV file size must be less than 5MB&quot;);</span>
+        }
+
+        // Create upload directory
+<span class="nc" id="L180">        Path uploadPath = Paths.get(uploadDir, &quot;pfe&quot;, &quot;cv&quot;, subjectId.toString());</span>
+<span class="nc" id="L181">        Files.createDirectories(uploadPath);</span>
+
+        // Generate unique filename
+<span class="nc" id="L184">        String fileExtension = originalFilename.substring(originalFilename.lastIndexOf(&quot;.&quot;));</span>
+<span class="nc" id="L185">        String uniqueFilename = &quot;cv_&quot; + studentId + &quot;_&quot; + UUID.randomUUID().toString() + fileExtension;</span>
+
+        // Save file
+<span class="nc" id="L188">        Path filePath = uploadPath.resolve(uniqueFilename);</span>
+<span class="nc" id="L189">        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);</span>
+
+        // Create file URL
+<span class="nc" id="L192">        String fileUrl = &quot;/uploads/pfe/cv/&quot; + subjectId + &quot;/&quot; + uniqueFilename;</span>
+
+<span class="nc" id="L194">        return uniqueFilename + &quot;|&quot; + fileUrl + &quot;|&quot; + originalFilename;</span>
+    }
+
+    public List&lt;ApplicationDto&gt; getApplicationsByStudent(Long studentId) {
+<span class="nc" id="L198">        System.out.println(&quot;Service: Getting applications for student ID: &quot; + studentId);</span>
+<span class="nc" id="L199">        List&lt;Application&gt; applications = applicationRepository.findByStudentIdOrderByAppliedAtDesc(studentId);</span>
+<span class="nc" id="L200">        System.out.println(&quot;Service: Found &quot; + applications.size() + &quot; applications in database&quot;);</span>
+<span class="nc" id="L201">        return applications.stream()</span>
+<span class="nc" id="L202">                .map(this::convertToApplicationDto)</span>
+<span class="nc" id="L203">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;ApplicationDto&gt; getApplicationsBySubject(Long subjectId) {
+<span class="nc" id="L207">        return applicationRepository.findBySubjectIdOrderByAppliedAtDesc(subjectId)</span>
+<span class="nc" id="L208">                .stream()</span>
+<span class="nc" id="L209">                .map(this::convertToApplicationDto)</span>
+<span class="nc" id="L210">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;ApplicationDto&gt; getApplicationsByConsultant(Long consultantId) {
+<span class="nc" id="L214">        return applicationRepository.findByConsultantIdOrderByAppliedAtDesc(consultantId)</span>
+<span class="nc" id="L215">                .stream()</span>
+<span class="nc" id="L216">                .map(this::convertToApplicationDto)</span>
+<span class="nc" id="L217">                .collect(Collectors.toList());</span>
+    }
+
+    private final EmailService emailService;
+
+    public ApplicationDto reviewApplication(Long applicationId, ReviewApplicationRequest request, Long reviewerId) {
+<span class="nc" id="L223">        System.out.println(&quot;Service: Reviewing application &quot; + applicationId + &quot; by user &quot; + reviewerId);</span>
+        // Utiliser fetch join pour charger student et subject (éviter lazy loading)
+<span class="nc" id="L225">        Application application = applicationRepository.findByIdWithStudentAndSubject(applicationId)</span>
+<span class="nc" id="L226">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+<span class="nc" id="L227">        System.out.println(&quot;Application found: &quot; + application.getId());</span>
+
+<span class="nc" id="L229">        User reviewer = userRepository.findById(reviewerId)</span>
+<span class="nc" id="L230">                .orElseThrow(() -&gt; new RuntimeException(&quot;Reviewer not found&quot;));</span>
+<span class="nc" id="L231">        System.out.println(&quot;Reviewer found: &quot; + reviewer.getEmail());</span>
+
+        // Check if reviewer is the subject creator
+<span class="nc" id="L234">        System.out.println(&quot;Subject creator ID: &quot; + application.getSubject().getCreatedBy().getId());</span>
+<span class="nc" id="L235">        System.out.println(&quot;Reviewer ID: &quot; + reviewerId);</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">        if (!application.getSubject().getCreatedBy().getId().equals(reviewerId)) {</span>
+<span class="nc" id="L237">            throw new RuntimeException(&quot;You can only review applications for your own subjects&quot;);</span>
+        }
+
+<span class="nc" id="L240">        application.setStatus(request.getStatus());</span>
+<span class="nc" id="L241">        application.setReviewComment(request.getReviewComment());</span>
+<span class="nc" id="L242">        application.setReviewedBy(reviewer);</span>
+<span class="nc" id="L243">        application.setReviewedAt(LocalDateTime.now());</span>
+        
+        // Update workflow step based on status
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        if (request.getStatus() == Application.ApplicationStatus.ACCEPTED) {</span>
+<span class="nc" id="L247">            application.setWorkflowStep(Application.WorkflowStep.PROJECT_UPLOAD);</span>
+<span class="nc bnc" id="L248" title="All 2 branches missed.">        } else if (request.getStatus() == Application.ApplicationStatus.REJECTED) {</span>
+            // Keep current workflow step for rejected applications
+        }
+
+        // Update subject status if accepted
+<span class="nc bnc" id="L253" title="All 2 branches missed.">        if (request.getStatus() == Application.ApplicationStatus.ACCEPTED) {</span>
+<span class="nc" id="L254">            PFESubject subject = application.getSubject();</span>
+<span class="nc" id="L255">            subject.setStatus(PFESubject.PFEStatus.ASSIGNED);</span>
+<span class="nc" id="L256">            pfeSubjectRepository.save(subject);</span>
+        }
+
+<span class="nc" id="L259">        applicationRepository.save(application);</span>
+        
+        // Recharger avec fetch join pour être sûr que student et subject sont disponibles
+<span class="nc" id="L262">        Application updatedApplication = applicationRepository.findByIdWithStudentAndSubject(applicationId)</span>
+<span class="nc" id="L263">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found after save&quot;));</span>
+
+        // Envoyer email selon le statut (même logique que confirmOrder pour achat cours)
+        try {
+            // Le student devrait être chargé maintenant grâce au fetch join
+<span class="nc" id="L268">            User student = updatedApplication.getStudent();</span>
+<span class="nc bnc" id="L269" title="All 6 branches missed.">            if (student == null || student.getEmail() == null || student.getEmail().isEmpty()) {</span>
+<span class="nc" id="L270">                System.err.println(&quot;Cannot send PFE email: student or email is null for application &quot; + updatedApplication.getId());</span>
+            } else {
+<span class="nc" id="L272">                System.out.println(&quot;Attempting to send PFE email to: &quot; + student.getEmail());</span>
+<span class="nc bnc" id="L273" title="All 2 branches missed.">                if (request.getStatus() == Application.ApplicationStatus.ACCEPTED) {</span>
+<span class="nc" id="L274">                    emailService.sendPFEAcceptance(updatedApplication);</span>
+<span class="nc" id="L275">                    System.out.println(&quot;PFE acceptance email sent successfully to: &quot; + student.getEmail());</span>
+<span class="nc bnc" id="L276" title="All 2 branches missed.">                } else if (request.getStatus() == Application.ApplicationStatus.REJECTED) {</span>
+<span class="nc" id="L277">                    emailService.sendPFERejection(updatedApplication);</span>
+<span class="nc" id="L278">                    System.out.println(&quot;PFE rejection email sent successfully to: &quot; + student.getEmail());</span>
+                }
+            }
+<span class="nc" id="L281">        } catch (Exception e) {</span>
+<span class="nc" id="L282">            System.err.println(&quot;Error sending PFE email: &quot; + e.getMessage());</span>
+<span class="nc" id="L283">            e.printStackTrace();</span>
+<span class="nc" id="L284">        }</span>
+
+<span class="nc" id="L286">        return convertToApplicationDto(updatedApplication);</span>
+    }
+
+    // Evaluation operations
+    public void evaluateProject(Long subjectId, CreateEvaluationRequest request, Long evaluatorId) {
+<span class="nc" id="L291">        PFESubject subject = pfeSubjectRepository.findById(subjectId)</span>
+<span class="nc" id="L292">                .orElseThrow(() -&gt; new RuntimeException(&quot;PFE Subject not found&quot;));</span>
+
+<span class="nc" id="L294">        User evaluator = userRepository.findById(evaluatorId)</span>
+<span class="nc" id="L295">                .orElseThrow(() -&gt; new RuntimeException(&quot;Evaluator not found&quot;));</span>
+
+        // Check if evaluator is the subject creator
+<span class="nc bnc" id="L298" title="All 2 branches missed.">        if (!subject.getCreatedBy().getId().equals(evaluatorId)) {</span>
+<span class="nc" id="L299">            throw new RuntimeException(&quot;You can only evaluate your own subjects&quot;);</span>
+        }
+
+        // Check if subject is assigned
+<span class="nc bnc" id="L303" title="All 2 branches missed.">        if (subject.getStatus() != PFESubject.PFEStatus.ASSIGNED) {</span>
+<span class="nc" id="L304">            throw new RuntimeException(&quot;Subject must be assigned before evaluation&quot;);</span>
+        }
+
+        // Check if already evaluated
+<span class="nc bnc" id="L308" title="All 2 branches missed.">        if (evaluationRepository.existsBySubjectId(subjectId)) {</span>
+<span class="nc" id="L309">            throw new RuntimeException(&quot;This subject has already been evaluated&quot;);</span>
+        }
+
+<span class="nc" id="L312">        Evaluation evaluation = new Evaluation();</span>
+<span class="nc" id="L313">        evaluation.setGrade(request.getGrade());</span>
+<span class="nc" id="L314">        evaluation.setComment(request.getComment());</span>
+<span class="nc" id="L315">        evaluation.setSubject(subject);</span>
+<span class="nc" id="L316">        evaluation.setEvaluatedBy(evaluator);</span>
+
+<span class="nc" id="L318">        evaluationRepository.save(evaluation);</span>
+
+        // Update subject status to completed
+<span class="nc" id="L321">        subject.setStatus(PFESubject.PFEStatus.COMPLETED);</span>
+<span class="nc" id="L322">        pfeSubjectRepository.save(subject);</span>
+
+        // Notifier le ou les candidats acceptés que le PFE est complété avec succès (même logique que confirmOrder)
+        try {
+<span class="nc bnc" id="L326" title="All 2 branches missed.">            String gradeStr = evaluation.getGrade() != null ? evaluation.getGrade().toString() : null;</span>
+            // Utiliser fetch join pour charger student et subject (éviter lazy loading)
+<span class="nc" id="L328">            applicationRepository.findBySubjectIdWithStudentAndSubject(subjectId)</span>
+<span class="nc" id="L329">                .stream()</span>
+<span class="nc" id="L330">                .findFirst()</span>
+<span class="nc" id="L331">                .ifPresent(app -&gt; {</span>
+<span class="nc" id="L332">                    User student = app.getStudent();</span>
+<span class="nc bnc" id="L333" title="All 6 branches missed.">                    if (student == null || student.getEmail() == null || student.getEmail().isEmpty()) {</span>
+<span class="nc" id="L334">                        System.err.println(&quot;Cannot send PFE completion email: student or email is null for application &quot; + app.getId());</span>
+                    } else {
+<span class="nc" id="L336">                        System.out.println(&quot;Attempting to send PFE completion email to: &quot; + student.getEmail());</span>
+<span class="nc" id="L337">                        emailService.sendPFECompletion(app, gradeStr);</span>
+<span class="nc" id="L338">                        System.out.println(&quot;PFE completion email sent successfully to: &quot; + student.getEmail());</span>
+                    }
+<span class="nc" id="L340">                });</span>
+<span class="nc" id="L341">        } catch (Exception e) {</span>
+<span class="nc" id="L342">            System.err.println(&quot;Error sending PFE completion email: &quot; + e.getMessage());</span>
+<span class="nc" id="L343">            e.printStackTrace();</span>
+<span class="nc" id="L344">        }</span>
+<span class="nc" id="L345">    }</span>
+
+    // Search operations
+    public List&lt;PFESubjectDto&gt; searchSubjects(String searchTerm) {
+<span class="nc" id="L349">        return pfeSubjectRepository.searchSubjects(searchTerm)</span>
+<span class="nc" id="L350">                .stream()</span>
+<span class="nc" id="L351">                .map(this::convertToPFESubjectDto)</span>
+<span class="nc" id="L352">                .collect(Collectors.toList());</span>
+    }
+
+    // Conversion methods
+    private PFESubjectDto convertToPFESubjectDto(PFESubject subject) {
+<span class="nc" id="L357">        PFESubjectDto dto = new PFESubjectDto();</span>
+<span class="nc" id="L358">        dto.setId(subject.getId());</span>
+<span class="nc" id="L359">        dto.setTitle(subject.getTitle());</span>
+<span class="nc" id="L360">        dto.setDescription(subject.getDescription());</span>
+<span class="nc" id="L361">        dto.setRequirements(subject.getRequirements());</span>
+<span class="nc" id="L362">        dto.setCreatedById(subject.getCreatedBy().getId());</span>
+<span class="nc" id="L363">        dto.setCreatedByName(subject.getCreatedBy().getFirstName() + &quot; &quot; + subject.getCreatedBy().getLastName());</span>
+<span class="nc bnc" id="L364" title="All 2 branches missed.">        dto.setCreatedByRole(subject.getCreatedBy().getRoles().isEmpty() ? &quot;USER&quot; : </span>
+<span class="nc" id="L365">                            subject.getCreatedBy().getRoles().iterator().next().getName().toString());</span>
+<span class="nc" id="L366">        dto.setStatus(subject.getStatus());</span>
+<span class="nc" id="L367">        dto.setCreatedAt(subject.getCreatedAt());</span>
+<span class="nc" id="L368">        dto.setUpdatedAt(subject.getUpdatedAt());</span>
+        
+        // Count applications
+<span class="nc bnc" id="L371" title="All 2 branches missed.">        dto.setApplicationCount(subject.getApplications() != null ? subject.getApplications().size() : 0);</span>
+<span class="nc" id="L372">        dto.setPendingApplications(pfeSubjectRepository.countPendingApplicationsBySubject(subject.getId()).intValue());</span>
+<span class="nc" id="L373">        dto.setAcceptedApplications(pfeSubjectRepository.countAcceptedApplicationsBySubject(subject.getId()).intValue());</span>
+        
+        // Check evaluation
+<span class="nc bnc" id="L376" title="All 2 branches missed.">        dto.setHasEvaluation(subject.getEvaluation() != null);</span>
+<span class="nc bnc" id="L377" title="All 2 branches missed.">        if (subject.getEvaluation() != null) {</span>
+<span class="nc" id="L378">            dto.setEvaluationGrade(subject.getEvaluation().getGrade());</span>
+        }
+        
+<span class="nc" id="L381">        return dto;</span>
+    }
+
+    private ApplicationDto convertToApplicationDto(Application application) {
+<span class="nc" id="L385">        ApplicationDto dto = new ApplicationDto();</span>
+<span class="nc" id="L386">        dto.setId(application.getId());</span>
+<span class="nc" id="L387">        dto.setStudentId(application.getStudent().getId());</span>
+<span class="nc" id="L388">        dto.setStudentName(application.getStudent().getFirstName() + &quot; &quot; + application.getStudent().getLastName());</span>
+<span class="nc" id="L389">        dto.setStudentEmail(application.getStudent().getEmail());</span>
+<span class="nc" id="L390">        dto.setSubjectId(application.getSubject().getId());</span>
+<span class="nc" id="L391">        dto.setSubjectTitle(application.getSubject().getTitle());</span>
+<span class="nc" id="L392">        dto.setSubjectCreatedBy(application.getSubject().getCreatedBy().getFirstName() + &quot; &quot; + </span>
+<span class="nc" id="L393">                               application.getSubject().getCreatedBy().getLastName());</span>
+<span class="nc" id="L394">        dto.setStatus(application.getStatus());</span>
+<span class="nc" id="L395">        dto.setMotivation(application.getMotivation());</span>
+<span class="nc" id="L396">        dto.setCvFileName(application.getCvFileName());</span>
+<span class="nc" id="L397">        dto.setCvFileUrl(application.getCvFileUrl());</span>
+<span class="nc" id="L398">        dto.setCvOriginalFileName(application.getCvOriginalFileName());</span>
+<span class="nc" id="L399">        dto.setAppliedAt(application.getAppliedAt());</span>
+<span class="nc" id="L400">        dto.setReviewedAt(application.getReviewedAt());</span>
+<span class="nc bnc" id="L401" title="All 2 branches missed.">        if (application.getReviewedBy() != null) {</span>
+<span class="nc" id="L402">            dto.setReviewedById(application.getReviewedBy().getId());</span>
+<span class="nc" id="L403">            dto.setReviewedByName(application.getReviewedBy().getFirstName() + &quot; &quot; + </span>
+<span class="nc" id="L404">                                 application.getReviewedBy().getLastName());</span>
+        }
+<span class="nc" id="L406">        dto.setReviewComment(application.getReviewComment());</span>
+        // Handle null workflowStep for existing applications
+<span class="nc bnc" id="L408" title="All 2 branches missed.">        dto.setWorkflowStep(application.getWorkflowStep() != null ? </span>
+<span class="nc" id="L409">                           application.getWorkflowStep().toString() : </span>
+<span class="nc" id="L410">                           Application.WorkflowStep.APPLICATION_REVIEW.toString());</span>
+<span class="nc" id="L411">        dto.setProjectReviewComment(application.getProjectReviewComment());</span>
+<span class="nc" id="L412">        dto.setProjectReviewedAt(application.getProjectReviewedAt());</span>
+<span class="nc" id="L413">        dto.setReportReviewComment(application.getReportReviewComment());</span>
+<span class="nc" id="L414">        dto.setReportReviewedAt(application.getReportReviewedAt());</span>
+<span class="nc" id="L415">        dto.setJuryDate(application.getJuryDate());</span>
+<span class="nc" id="L416">        dto.setJuryLocation(application.getJuryLocation());</span>
+<span class="nc" id="L417">        return dto;</span>
+    }
+
+    // Document management methods
+    @Value(&quot;${file.upload-dir:uploads}&quot;)
+    private String uploadDir;
+
+    public DocumentDto uploadDocument(Long subjectId, MultipartFile file, String documentType, String description, Long userId) throws IOException {
+        // Verify user has access to this subject (either student with accepted application or subject creator)
+<span class="nc" id="L426">        PFESubject subject = pfeSubjectRepository.findById(subjectId)</span>
+<span class="nc" id="L427">                .orElseThrow(() -&gt; new RuntimeException(&quot;Subject not found&quot;));</span>
+        
+<span class="nc" id="L429">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L430">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+        // Get the application for workflow validation
+<span class="nc" id="L433">        Application application = applicationRepository.findByStudentIdAndSubjectId(userId, subjectId)</span>
+<span class="nc" id="L434">                .orElse(null);</span>
+
+        // Check permissions and workflow step
+<span class="nc" id="L437">        boolean isConsultant = subject.getCreatedBy().getId().equals(userId);</span>
+<span class="nc bnc" id="L438" title="All 2 branches missed.">        boolean isAcceptedStudent = application != null &amp;&amp; </span>
+<span class="nc bnc" id="L439" title="All 2 branches missed.">                                   application.getStatus() == Application.ApplicationStatus.ACCEPTED;</span>
+        
+<span class="nc bnc" id="L441" title="All 4 branches missed.">        if (!isConsultant &amp;&amp; !isAcceptedStudent) {</span>
+<span class="nc" id="L442">            throw new RuntimeException(&quot;You don't have permission to upload documents for this subject&quot;);</span>
+        }
+
+        // Validate workflow step and file type for students
+<span class="nc bnc" id="L446" title="All 4 branches missed.">        if (!isConsultant &amp;&amp; application != null) {</span>
+<span class="nc" id="L447">            validateWorkflowUpload(application, documentType, file);</span>
+        }
+
+        // Create upload directory if it doesn't exist
+<span class="nc" id="L451">        Path uploadPath = Paths.get(uploadDir, &quot;pfe&quot;, subjectId.toString());</span>
+<span class="nc" id="L452">        Files.createDirectories(uploadPath);</span>
+
+        // Generate unique filename
+<span class="nc" id="L455">        String originalFilename = file.getOriginalFilename();</span>
+<span class="nc" id="L456">        String fileExtension = originalFilename.substring(originalFilename.lastIndexOf(&quot;.&quot;));</span>
+<span class="nc" id="L457">        String uniqueFilename = UUID.randomUUID().toString() + fileExtension;</span>
+        
+        // Save file
+<span class="nc" id="L460">        Path filePath = uploadPath.resolve(uniqueFilename);</span>
+<span class="nc" id="L461">        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);</span>
+
+        // Create file URL (relative path for serving files)
+<span class="nc" id="L464">        String fileUrl = &quot;/uploads/pfe/&quot; + subjectId + &quot;/&quot; + uniqueFilename;</span>
+
+        // Create document entity
+<span class="nc" id="L467">        Document document = new Document();</span>
+<span class="nc" id="L468">        document.setFileName(uniqueFilename);</span>
+<span class="nc" id="L469">        document.setOriginalFileName(originalFilename);</span>
+<span class="nc" id="L470">        document.setFileUrl(fileUrl);</span>
+<span class="nc" id="L471">        document.setDocumentType(Document.DocumentType.valueOf(documentType.toUpperCase()));</span>
+<span class="nc" id="L472">        document.setDescription(description);</span>
+<span class="nc" id="L473">        document.setFileSize(file.getSize());</span>
+<span class="nc" id="L474">        document.setUploadedBy(user);</span>
+<span class="nc" id="L475">        document.setSubject(subject);</span>
+        
+        // Set workflow step for students
+<span class="nc bnc" id="L478" title="All 4 branches missed.">        if (!isConsultant &amp;&amp; application != null) {</span>
+<span class="nc" id="L479">            document.setWorkflowStep(application.getWorkflowStep());</span>
+        }
+        
+<span class="nc" id="L482">        document = documentRepository.save(document);</span>
+        
+        // Update application workflow step after successful upload
+<span class="nc bnc" id="L485" title="All 4 branches missed.">        if (!isConsultant &amp;&amp; application != null) {</span>
+<span class="nc" id="L486">            updateWorkflowAfterUpload(application, documentType);</span>
+        }
+        
+<span class="nc" id="L489">        return convertToDocumentDto(document);</span>
+    }
+
+    public List&lt;DocumentDto&gt; getSubjectDocuments(Long subjectId, Long userId) {
+        // Verify user has access to this subject
+<span class="nc" id="L494">        PFESubject subject = pfeSubjectRepository.findById(subjectId)</span>
+<span class="nc" id="L495">                .orElseThrow(() -&gt; new RuntimeException(&quot;Subject not found&quot;));</span>
+        
+<span class="nc bnc" id="L497" title="All 2 branches missed.">        boolean hasPermission = subject.getCreatedBy().getId().equals(userId) || </span>
+<span class="nc bnc" id="L498" title="All 2 branches missed.">                               applicationRepository.existsBySubjectIdAndStudentIdAndStatus(subjectId, userId, Application.ApplicationStatus.ACCEPTED);</span>
+        
+<span class="nc bnc" id="L500" title="All 2 branches missed.">        if (!hasPermission) {</span>
+<span class="nc" id="L501">            throw new RuntimeException(&quot;You don't have permission to view documents for this subject&quot;);</span>
+        }
+
+<span class="nc" id="L504">        return documentRepository.findBySubjectIdOrderByUploadDateDesc(subjectId)</span>
+<span class="nc" id="L505">                .stream()</span>
+<span class="nc" id="L506">                .map(this::convertToDocumentDto)</span>
+<span class="nc" id="L507">                .collect(Collectors.toList());</span>
+    }
+
+    public void deleteDocument(Long documentId, Long userId) {
+<span class="nc" id="L511">        Document document = documentRepository.findById(documentId)</span>
+<span class="nc" id="L512">                .orElseThrow(() -&gt; new RuntimeException(&quot;Document not found&quot;));</span>
+        
+        // Only the uploader or subject creator can delete
+<span class="nc bnc" id="L515" title="All 2 branches missed.">        if (!document.getUploadedBy().getId().equals(userId) &amp;&amp; </span>
+<span class="nc bnc" id="L516" title="All 2 branches missed.">            !document.getSubject().getCreatedBy().getId().equals(userId)) {</span>
+<span class="nc" id="L517">            throw new RuntimeException(&quot;You don't have permission to delete this document&quot;);</span>
+        }
+
+        // Delete physical file
+        try {
+<span class="nc" id="L522">            Path filePath = Paths.get(uploadDir, &quot;pfe&quot;, document.getSubject().getId().toString(), document.getFileName());</span>
+<span class="nc" id="L523">            Files.deleteIfExists(filePath);</span>
+<span class="nc" id="L524">        } catch (IOException e) {</span>
+<span class="nc" id="L525">            System.err.println(&quot;Error deleting file: &quot; + e.getMessage());</span>
+<span class="nc" id="L526">        }</span>
+
+<span class="nc" id="L528">        documentRepository.delete(document);</span>
+<span class="nc" id="L529">    }</span>
+
+    public Resource downloadDocument(Long documentId, Long userId) throws IOException {
+<span class="nc" id="L532">        Document document = documentRepository.findById(documentId)</span>
+<span class="nc" id="L533">                .orElseThrow(() -&gt; new RuntimeException(&quot;Document not found&quot;));</span>
+        
+        // Verify user has access
+<span class="nc bnc" id="L536" title="All 2 branches missed.">        boolean hasPermission = document.getUploadedBy().getId().equals(userId) ||</span>
+<span class="nc bnc" id="L537" title="All 2 branches missed.">                               document.getSubject().getCreatedBy().getId().equals(userId) ||</span>
+<span class="nc bnc" id="L538" title="All 2 branches missed.">                               applicationRepository.existsBySubjectIdAndStudentIdAndStatus(</span>
+<span class="nc" id="L539">                                   document.getSubject().getId(), userId, Application.ApplicationStatus.ACCEPTED);</span>
+        
+<span class="nc bnc" id="L541" title="All 2 branches missed.">        if (!hasPermission) {</span>
+<span class="nc" id="L542">            throw new RuntimeException(&quot;You don't have permission to download this document&quot;);</span>
+        }
+
+<span class="nc" id="L545">        Path filePath = Paths.get(uploadDir, &quot;pfe&quot;, document.getSubject().getId().toString(), document.getFileName());</span>
+<span class="nc" id="L546">        Resource resource = new UrlResource(filePath.toUri());</span>
+        
+<span class="nc bnc" id="L548" title="All 4 branches missed.">        if (!resource.exists() || !resource.isReadable()) {</span>
+<span class="nc" id="L549">            throw new RuntimeException(&quot;File not found or not readable&quot;);</span>
+        }
+        
+<span class="nc" id="L552">        return resource;</span>
+    }
+
+    private DocumentDto convertToDocumentDto(Document document) {
+<span class="nc" id="L556">        DocumentDto dto = new DocumentDto();</span>
+<span class="nc" id="L557">        dto.setId(document.getId());</span>
+<span class="nc" id="L558">        dto.setFileName(document.getFileName());</span>
+<span class="nc" id="L559">        dto.setOriginalFileName(document.getOriginalFileName());</span>
+<span class="nc" id="L560">        dto.setFileUrl(document.getFileUrl());</span>
+<span class="nc" id="L561">        dto.setDocumentType(document.getDocumentType().toString());</span>
+<span class="nc" id="L562">        dto.setDescription(document.getDescription());</span>
+<span class="nc" id="L563">        dto.setFileSize(document.getFileSize());</span>
+<span class="nc" id="L564">        dto.setUploadedByName(document.getUploadedBy().getFirstName() + &quot; &quot; + document.getUploadedBy().getLastName());</span>
+<span class="nc" id="L565">        dto.setUploadedByEmail(document.getUploadedBy().getEmail());</span>
+<span class="nc" id="L566">        dto.setUploadedAt(document.getUploadDate());</span>
+<span class="nc" id="L567">        dto.setSubjectId(document.getSubject().getId());</span>
+<span class="nc" id="L568">        dto.setSubjectTitle(document.getSubject().getTitle());</span>
+<span class="nc" id="L569">        return dto;</span>
+    }
+
+    // Workflow validation methods
+    private void validateWorkflowUpload(Application application, String documentType, MultipartFile file) {
+<span class="nc" id="L574">        Document.DocumentType docType = Document.DocumentType.valueOf(documentType.toUpperCase());</span>
+<span class="nc" id="L575">        Application.WorkflowStep currentStep = application.getWorkflowStep();</span>
+        
+<span class="nc bnc" id="L577" title="All 3 branches missed.">        switch (currentStep) {</span>
+            case PROJECT_UPLOAD:
+<span class="nc bnc" id="L579" title="All 2 branches missed.">                if (docType != Document.DocumentType.PROJECT) {</span>
+<span class="nc" id="L580">                    throw new RuntimeException(&quot;You must upload a PROJECT file at this step&quot;);</span>
+                }
+<span class="nc" id="L582">                validateProjectFile(file);</span>
+<span class="nc" id="L583">                break;</span>
+                
+            case REPORT_UPLOAD:
+<span class="nc bnc" id="L586" title="All 2 branches missed.">                if (docType != Document.DocumentType.REPORT) {</span>
+<span class="nc" id="L587">                    throw new RuntimeException(&quot;You must upload a REPORT file at this step&quot;);</span>
+                }
+<span class="nc" id="L589">                validateReportFile(file);</span>
+<span class="nc" id="L590">                break;</span>
+                
+            default:
+<span class="nc" id="L593">                throw new RuntimeException(&quot;Document upload not allowed at current workflow step: &quot; + currentStep);</span>
+        }
+<span class="nc" id="L595">    }</span>
+    
+    private void validateProjectFile(MultipartFile file) {
+<span class="nc" id="L598">        String filename = file.getOriginalFilename();</span>
+<span class="nc bnc" id="L599" title="All 4 branches missed.">        if (filename == null || !filename.toLowerCase().endsWith(&quot;.rar&quot;)) {</span>
+<span class="nc" id="L600">            throw new RuntimeException(&quot;Project must be uploaded as a RAR file&quot;);</span>
+        }
+        
+        // Check file size (max 50MB for project files)
+<span class="nc bnc" id="L604" title="All 2 branches missed.">        if (file.getSize() &gt; 50 * 1024 * 1024) {</span>
+<span class="nc" id="L605">            throw new RuntimeException(&quot;Project file size must be less than 50MB&quot;);</span>
+        }
+<span class="nc" id="L607">    }</span>
+    
+    private void validateReportFile(MultipartFile file) {
+<span class="nc" id="L610">        String filename = file.getOriginalFilename();</span>
+<span class="nc bnc" id="L611" title="All 2 branches missed.">        if (filename == null) {</span>
+<span class="nc" id="L612">            throw new RuntimeException(&quot;Invalid file&quot;);</span>
+        }
+        
+<span class="nc" id="L615">        String lowerFilename = filename.toLowerCase();</span>
+<span class="nc bnc" id="L616" title="All 2 branches missed.">        if (!lowerFilename.endsWith(&quot;.pdf&quot;) &amp;&amp; </span>
+<span class="nc bnc" id="L617" title="All 2 branches missed.">            !lowerFilename.endsWith(&quot;.doc&quot;) &amp;&amp; </span>
+<span class="nc bnc" id="L618" title="All 2 branches missed.">            !lowerFilename.endsWith(&quot;.docx&quot;)) {</span>
+<span class="nc" id="L619">            throw new RuntimeException(&quot;Report must be uploaded as PDF, DOC, or DOCX file&quot;);</span>
+        }
+        
+        // Check file size (max 10MB for report files)
+<span class="nc bnc" id="L623" title="All 2 branches missed.">        if (file.getSize() &gt; 10 * 1024 * 1024) {</span>
+<span class="nc" id="L624">            throw new RuntimeException(&quot;Report file size must be less than 10MB&quot;);</span>
+        }
+<span class="nc" id="L626">    }</span>
+    
+    private void updateWorkflowAfterUpload(Application application, String documentType) {
+<span class="nc" id="L629">        Document.DocumentType docType = Document.DocumentType.valueOf(documentType.toUpperCase());</span>
+        
+<span class="nc bnc" id="L631" title="All 3 branches missed.">        switch (docType) {</span>
+            case PROJECT:
+<span class="nc" id="L633">                application.setWorkflowStep(Application.WorkflowStep.PROJECT_REVIEW);</span>
+<span class="nc" id="L634">                break;</span>
+            case REPORT:
+<span class="nc" id="L636">                application.setWorkflowStep(Application.WorkflowStep.REPORT_REVIEW);</span>
+<span class="nc" id="L637">                break;</span>
+            case PRESENTATION:
+            case OTHER:
+                // These don't change workflow step
+                break;
+        }
+        
+<span class="nc" id="L644">        applicationRepository.save(application);</span>
+<span class="nc" id="L645">    }</span>
+
+    // Workflow review methods
+    public ApplicationDto reviewProject(Long applicationId, ReviewProjectRequest request, Long reviewerId) {
+<span class="nc" id="L649">        Application application = applicationRepository.findById(applicationId)</span>
+<span class="nc" id="L650">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+
+<span class="nc" id="L652">        User reviewer = userRepository.findById(reviewerId)</span>
+<span class="nc" id="L653">                .orElseThrow(() -&gt; new RuntimeException(&quot;Reviewer not found&quot;));</span>
+
+        // Check if reviewer is the subject creator
+<span class="nc bnc" id="L656" title="All 2 branches missed.">        if (!application.getSubject().getCreatedBy().getId().equals(reviewerId)) {</span>
+<span class="nc" id="L657">            throw new RuntimeException(&quot;You can only review applications for your own subjects&quot;);</span>
+        }
+
+        // Validate workflow step
+<span class="nc bnc" id="L661" title="All 2 branches missed.">        if (application.getWorkflowStep() != Application.WorkflowStep.PROJECT_REVIEW) {</span>
+<span class="nc" id="L662">            throw new RuntimeException(&quot;Project is not ready for review at this step&quot;);</span>
+        }
+
+<span class="nc" id="L665">        application.setProjectReviewComment(request.getComment());</span>
+<span class="nc" id="L666">        application.setProjectReviewedAt(LocalDateTime.now());</span>
+
+<span class="nc bnc" id="L668" title="All 2 branches missed.">        if (request.isApproved()) {</span>
+<span class="nc" id="L669">            application.setWorkflowStep(Application.WorkflowStep.REPORT_UPLOAD);</span>
+        } else {
+            // If rejected, go back to project upload
+<span class="nc" id="L672">            application.setWorkflowStep(Application.WorkflowStep.PROJECT_UPLOAD);</span>
+        }
+
+<span class="nc" id="L675">        Application updatedApplication = applicationRepository.save(application);</span>
+<span class="nc" id="L676">        return convertToApplicationDto(updatedApplication);</span>
+    }
+
+    public ApplicationDto reviewReport(Long applicationId, ReviewReportRequest request, Long reviewerId) {
+<span class="nc" id="L680">        Application application = applicationRepository.findById(applicationId)</span>
+<span class="nc" id="L681">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+
+<span class="nc" id="L683">        User reviewer = userRepository.findById(reviewerId)</span>
+<span class="nc" id="L684">                .orElseThrow(() -&gt; new RuntimeException(&quot;Reviewer not found&quot;));</span>
+
+        // Check if reviewer is the subject creator
+<span class="nc bnc" id="L687" title="All 2 branches missed.">        if (!application.getSubject().getCreatedBy().getId().equals(reviewerId)) {</span>
+<span class="nc" id="L688">            throw new RuntimeException(&quot;You can only review applications for your own subjects&quot;);</span>
+        }
+
+        // Validate workflow step
+<span class="nc bnc" id="L692" title="All 2 branches missed.">        if (application.getWorkflowStep() != Application.WorkflowStep.REPORT_REVIEW) {</span>
+<span class="nc" id="L693">            throw new RuntimeException(&quot;Report is not ready for review at this step&quot;);</span>
+        }
+
+<span class="nc" id="L696">        application.setReportReviewComment(request.getComment());</span>
+<span class="nc" id="L697">        application.setReportReviewedAt(LocalDateTime.now());</span>
+
+<span class="nc bnc" id="L699" title="All 2 branches missed.">        if (request.isApproved()) {</span>
+<span class="nc" id="L700">            application.setWorkflowStep(Application.WorkflowStep.JURY_SCHEDULING);</span>
+        } else {
+            // If rejected, go back to report upload
+<span class="nc" id="L703">            application.setWorkflowStep(Application.WorkflowStep.REPORT_UPLOAD);</span>
+        }
+
+<span class="nc" id="L706">        Application updatedApplication = applicationRepository.save(application);</span>
+<span class="nc" id="L707">        return convertToApplicationDto(updatedApplication);</span>
+    }
+
+    public ApplicationDto scheduleJury(Long applicationId, ScheduleJuryRequest request, Long reviewerId) {
+        // Utiliser fetch join pour charger student et subject (éviter lazy loading)
+<span class="nc" id="L712">        Application application = applicationRepository.findByIdWithStudentAndSubject(applicationId)</span>
+<span class="nc" id="L713">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+
+<span class="nc" id="L715">        User reviewer = userRepository.findById(reviewerId)</span>
+<span class="nc" id="L716">                .orElseThrow(() -&gt; new RuntimeException(&quot;Reviewer not found&quot;));</span>
+
+        // Check if reviewer is the subject creator
+<span class="nc bnc" id="L719" title="All 2 branches missed.">        if (!application.getSubject().getCreatedBy().getId().equals(reviewerId)) {</span>
+<span class="nc" id="L720">            throw new RuntimeException(&quot;You can only schedule jury for your own subjects&quot;);</span>
+        }
+
+        // Validate workflow step
+<span class="nc bnc" id="L724" title="All 2 branches missed.">        if (application.getWorkflowStep() != Application.WorkflowStep.JURY_SCHEDULING) {</span>
+<span class="nc" id="L725">            throw new RuntimeException(&quot;Application is not ready for jury scheduling&quot;);</span>
+        }
+
+<span class="nc" id="L728">        application.setJuryDate(request.getJuryDate());</span>
+<span class="nc" id="L729">        application.setJuryLocation(request.getJuryLocation());</span>
+<span class="nc" id="L730">        application.setWorkflowStep(Application.WorkflowStep.COMPLETED);</span>
+
+<span class="nc" id="L732">        applicationRepository.save(application);</span>
+        
+        // Recharger avec fetch join pour être sûr que student et subject sont disponibles
+<span class="nc" id="L735">        Application updatedApplication = applicationRepository.findByIdWithStudentAndSubject(applicationId)</span>
+<span class="nc" id="L736">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found after save&quot;));</span>
+        
+        // Envoyer un email de succès au candidat que toutes les étapes sont complétées (même logique que confirmOrder)
+        try {
+<span class="nc" id="L740">            User student = updatedApplication.getStudent();</span>
+<span class="nc bnc" id="L741" title="All 6 branches missed.">            if (student == null || student.getEmail() == null || student.getEmail().isEmpty()) {</span>
+<span class="nc" id="L742">                System.err.println(&quot;Cannot send PFE completion email: student or email is null for application &quot; + updatedApplication.getId());</span>
+            } else {
+<span class="nc" id="L744">                System.out.println(&quot;Attempting to send PFE completion email to: &quot; + student.getEmail());</span>
+                // Récupérer la note si l'évaluation existe
+<span class="nc" id="L746">                String[] grade = {null};</span>
+<span class="nc" id="L747">                evaluationRepository.findBySubjectId(application.getSubject().getId())</span>
+<span class="nc bnc" id="L748" title="All 2 branches missed.">                    .ifPresent(eval -&gt; grade[0] = eval.getGrade() != null ? eval.getGrade().toString() : null);</span>
+                
+<span class="nc" id="L750">                emailService.sendPFECompletion(updatedApplication, grade[0]);</span>
+<span class="nc" id="L751">                System.out.println(&quot;PFE completion email sent successfully to: &quot; + student.getEmail());</span>
+            }
+<span class="nc" id="L753">        } catch (Exception e) {</span>
+<span class="nc" id="L754">            System.err.println(&quot;Error sending PFE completion email: &quot; + e.getMessage());</span>
+<span class="nc" id="L755">            e.printStackTrace();</span>
+<span class="nc" id="L756">        }</span>
+        
+<span class="nc" id="L758">        return convertToApplicationDto(updatedApplication);</span>
+    }
+
+    public ApplicationDto getApplicationById(Long applicationId, Long userId) {
+<span class="nc" id="L762">        Application application = applicationRepository.findById(applicationId)</span>
+<span class="nc" id="L763">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+
+        // Check if user has access to this application
+<span class="nc bnc" id="L766" title="All 2 branches missed.">        boolean hasAccess = application.getStudent().getId().equals(userId) ||</span>
+<span class="nc bnc" id="L767" title="All 2 branches missed.">                           application.getSubject().getCreatedBy().getId().equals(userId);</span>
+
+<span class="nc bnc" id="L769" title="All 2 branches missed.">        if (!hasAccess) {</span>
+<span class="nc" id="L770">            throw new RuntimeException(&quot;You don't have permission to view this application&quot;);</span>
+        }
+
+        // Update workflow step for existing applications if null
+<span class="nc bnc" id="L774" title="All 2 branches missed.">        if (application.getWorkflowStep() == null) {</span>
+<span class="nc bnc" id="L775" title="All 2 branches missed.">            if (application.getStatus() == Application.ApplicationStatus.ACCEPTED) {</span>
+<span class="nc" id="L776">                application.setWorkflowStep(Application.WorkflowStep.PROJECT_UPLOAD);</span>
+            } else {
+<span class="nc" id="L778">                application.setWorkflowStep(Application.WorkflowStep.APPLICATION_REVIEW);</span>
+            }
+<span class="nc" id="L780">            applicationRepository.save(application);</span>
+        }
+
+<span class="nc" id="L783">        return convertToApplicationDto(application);</span>
+    }
+
+    public Resource downloadCV(Long applicationId, Long userId) throws IOException {
+<span class="nc" id="L787">        Application application = applicationRepository.findById(applicationId)</span>
+<span class="nc" id="L788">                .orElseThrow(() -&gt; new RuntimeException(&quot;Application not found&quot;));</span>
+        
+        // Verify user has access (student or subject creator)
+<span class="nc bnc" id="L791" title="All 2 branches missed.">        boolean hasAccess = application.getStudent().getId().equals(userId) ||</span>
+<span class="nc bnc" id="L792" title="All 2 branches missed.">                           application.getSubject().getCreatedBy().getId().equals(userId);</span>
+        
+<span class="nc bnc" id="L794" title="All 2 branches missed.">        if (!hasAccess) {</span>
+<span class="nc" id="L795">            throw new RuntimeException(&quot;You don't have permission to download this CV&quot;);</span>
+        }
+
+<span class="nc bnc" id="L798" title="All 4 branches missed.">        if (application.getCvFileName() == null || application.getCvFileUrl() == null) {</span>
+<span class="nc" id="L799">            throw new RuntimeException(&quot;No CV uploaded for this application&quot;);</span>
+        }
+
+<span class="nc" id="L802">        Path filePath = Paths.get(uploadDir, &quot;pfe&quot;, &quot;cv&quot;, application.getSubject().getId().toString(), application.getCvFileName());</span>
+<span class="nc" id="L803">        Resource resource = new UrlResource(filePath.toUri());</span>
+        
+<span class="nc bnc" id="L805" title="All 4 branches missed.">        if (!resource.exists() || !resource.isReadable()) {</span>
+<span class="nc" id="L806">            throw new RuntimeException(&quot;CV file not found or not readable&quot;);</span>
+        }
+        
+<span class="nc" id="L809">        return resource;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

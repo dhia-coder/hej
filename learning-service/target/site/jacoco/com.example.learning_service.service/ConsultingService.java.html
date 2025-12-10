@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConsultingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">ConsultingService.java</span></div><h1>ConsultingService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.ConsultingRequestDto;
+import com.example.learning_service.dto.CreateConsultingRequest;
+import com.example.learning_service.dto.UpdateConsultingRequest;
+import com.example.learning_service.entity.ConsultingRequest;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.ConsultingRequestRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ConsultingService {
+    
+    private final ConsultingRequestRepository consultingRequestRepository;
+    private final UserRepository userRepository;
+    
+    public ConsultingRequestDto createRequest(CreateConsultingRequest request, Long userId) {
+<span class="nc" id="L28">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L29">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+        
+<span class="nc" id="L31">        ConsultingRequest consultingRequest = new ConsultingRequest();</span>
+<span class="nc" id="L32">        consultingRequest.setCompanyName(request.getCompanyName());</span>
+<span class="nc" id="L33">        consultingRequest.setContactName(request.getContactName());</span>
+<span class="nc" id="L34">        consultingRequest.setEmail(request.getEmail());</span>
+<span class="nc" id="L35">        consultingRequest.setPhone(request.getPhone());</span>
+<span class="nc" id="L36">        consultingRequest.setServiceType(request.getServiceType());</span>
+<span class="nc" id="L37">        consultingRequest.setProjectDescription(request.getProjectDescription());</span>
+<span class="nc" id="L38">        consultingRequest.setNeeds(request.getNeeds());</span>
+<span class="nc" id="L39">        consultingRequest.setBudget(request.getBudget());</span>
+<span class="nc" id="L40">        consultingRequest.setTimeline(request.getTimeline());</span>
+<span class="nc" id="L41">        consultingRequest.setStatus(ConsultingRequest.ConsultingStatus.PENDING);</span>
+<span class="nc" id="L42">        consultingRequest.setRequestedBy(user);</span>
+        
+<span class="nc" id="L44">        ConsultingRequest saved = consultingRequestRepository.save(consultingRequest);</span>
+<span class="nc" id="L45">        return convertToDto(saved);</span>
+    }
+    
+    public List&lt;ConsultingRequestDto&gt; getAllRequests() {
+<span class="nc" id="L49">        return consultingRequestRepository.findAll()</span>
+<span class="nc" id="L50">                .stream()</span>
+<span class="nc" id="L51">                .map(this::convertToDto)</span>
+<span class="nc" id="L52">                .collect(Collectors.toList());</span>
+    }
+    
+    public List&lt;ConsultingRequestDto&gt; getRequestsByUser(Long userId) {
+<span class="nc" id="L56">        return consultingRequestRepository.findByRequestedByIdOrderByCreatedAtDesc(userId)</span>
+<span class="nc" id="L57">                .stream()</span>
+<span class="nc" id="L58">                .map(this::convertToDto)</span>
+<span class="nc" id="L59">                .collect(Collectors.toList());</span>
+    }
+    
+    public List&lt;ConsultingRequestDto&gt; getRequestsByStatus(ConsultingRequest.ConsultingStatus status) {
+<span class="nc" id="L63">        return consultingRequestRepository.findByStatusOrderByCreatedAtDesc(status)</span>
+<span class="nc" id="L64">                .stream()</span>
+<span class="nc" id="L65">                .map(this::convertToDto)</span>
+<span class="nc" id="L66">                .collect(Collectors.toList());</span>
+    }
+    
+    public List&lt;ConsultingRequestDto&gt; getRequestsAssignedToConsultant(Long consultantId) {
+<span class="nc" id="L70">        return consultingRequestRepository.findByAssignedToIdOrderByCreatedAtDesc(consultantId)</span>
+<span class="nc" id="L71">                .stream()</span>
+<span class="nc" id="L72">                .map(this::convertToDto)</span>
+<span class="nc" id="L73">                .collect(Collectors.toList());</span>
+    }
+    
+    public ConsultingRequestDto updateRequest(Long requestId, UpdateConsultingRequest request) {
+<span class="nc" id="L77">        ConsultingRequest consultingRequest = consultingRequestRepository.findById(requestId)</span>
+<span class="nc" id="L78">                .orElseThrow(() -&gt; new RuntimeException(&quot;Consulting request not found&quot;));</span>
+        
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (request.getStatus() != null) {</span>
+<span class="nc" id="L81">            consultingRequest.setStatus(request.getStatus());</span>
+        }
+        
+<span class="nc bnc" id="L84" title="All 2 branches missed.">        if (request.getAdminNotes() != null) {</span>
+<span class="nc" id="L85">            consultingRequest.setAdminNotes(request.getAdminNotes());</span>
+        }
+        
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        if (request.getAssignedToId() != null) {</span>
+<span class="nc" id="L89">            User assignedTo = userRepository.findById(request.getAssignedToId())</span>
+<span class="nc" id="L90">                    .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+<span class="nc" id="L91">            consultingRequest.setAssignedTo(assignedTo);</span>
+        }
+        
+<span class="nc bnc" id="L94" title="All 2 branches missed.">        if (request.getStatus() == ConsultingRequest.ConsultingStatus.ANSWERED ||</span>
+<span class="nc bnc" id="L95" title="All 2 branches missed.">            request.getStatus() == ConsultingRequest.ConsultingStatus.CLOSED) {</span>
+<span class="nc" id="L96">            consultingRequest.setAnsweredAt(LocalDateTime.now());</span>
+        }
+        
+<span class="nc" id="L99">        ConsultingRequest saved = consultingRequestRepository.save(consultingRequest);</span>
+<span class="nc" id="L100">        return convertToDto(saved);</span>
+    }
+    
+    public ConsultingRequestDto getRequestById(Long requestId) {
+<span class="nc" id="L104">        ConsultingRequest request = consultingRequestRepository.findById(requestId)</span>
+<span class="nc" id="L105">                .orElseThrow(() -&gt; new RuntimeException(&quot;Consulting request not found&quot;));</span>
+<span class="nc" id="L106">        return convertToDto(request);</span>
+    }
+    
+    public Long getUserIdByEmail(String email) {
+<span class="nc" id="L110">        Optional&lt;User&gt; user = userRepository.findByEmail(email);</span>
+<span class="nc" id="L111">        return user.map(User::getId).orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+    }
+    
+    private ConsultingRequestDto convertToDto(ConsultingRequest request) {
+<span class="nc" id="L115">        ConsultingRequestDto dto = new ConsultingRequestDto();</span>
+<span class="nc" id="L116">        dto.setId(request.getId());</span>
+<span class="nc" id="L117">        dto.setCompanyName(request.getCompanyName());</span>
+<span class="nc" id="L118">        dto.setContactName(request.getContactName());</span>
+<span class="nc" id="L119">        dto.setEmail(request.getEmail());</span>
+<span class="nc" id="L120">        dto.setPhone(request.getPhone());</span>
+<span class="nc" id="L121">        dto.setServiceType(request.getServiceType());</span>
+<span class="nc" id="L122">        dto.setProjectDescription(request.getProjectDescription());</span>
+<span class="nc" id="L123">        dto.setNeeds(request.getNeeds());</span>
+<span class="nc" id="L124">        dto.setBudget(request.getBudget());</span>
+<span class="nc" id="L125">        dto.setTimeline(request.getTimeline());</span>
+<span class="nc" id="L126">        dto.setStatus(request.getStatus());</span>
+<span class="nc" id="L127">        dto.setAdminNotes(request.getAdminNotes());</span>
+        
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        if (request.getRequestedBy() != null) {</span>
+<span class="nc" id="L130">            dto.setRequestedById(request.getRequestedBy().getId());</span>
+<span class="nc" id="L131">            dto.setRequestedByName(request.getRequestedBy().getFirstName() + &quot; &quot; + request.getRequestedBy().getLastName());</span>
+        }
+        
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (request.getAssignedTo() != null) {</span>
+<span class="nc" id="L135">            dto.setAssignedToId(request.getAssignedTo().getId());</span>
+<span class="nc" id="L136">            dto.setAssignedToName(request.getAssignedTo().getFirstName() + &quot; &quot; + request.getAssignedTo().getLastName());</span>
+        }
+        
+<span class="nc" id="L139">        dto.setCreatedAt(request.getCreatedAt());</span>
+<span class="nc" id="L140">        dto.setUpdatedAt(request.getUpdatedAt());</span>
+<span class="nc" id="L141">        dto.setAnsweredAt(request.getAnsweredAt());</span>
+        
+<span class="nc" id="L143">        return dto;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

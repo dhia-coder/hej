@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OrderService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">OrderService.java</span></div><h1>OrderService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.OrderDto;
+import com.example.learning_service.dto.NotificationDto;
+import com.example.learning_service.entity.*;
+import com.example.learning_service.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+<span class="nc" id="L17">public class OrderService {</span>
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
+
+    @Autowired
+    private CourseRepository courseRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    private EmailService emailService;
+    
+    @Autowired
+    private NotificationService notificationService;
+
+    @Transactional
+    public OrderDto createOrderFromCart(Long userId) {
+<span class="nc" id="L51">        Cart cart = cartRepository.findByUserId(userId)</span>
+<span class="nc" id="L52">                .orElseThrow(() -&gt; new RuntimeException(&quot;Cart is empty&quot;));</span>
+
+        // Fetch cart items explicitly to avoid lazy loading issues
+<span class="nc" id="L55">        List&lt;CartItem&gt; cartItems = cartItemRepository.findByCart(cart);</span>
+        
+<span class="nc bnc" id="L57" title="All 4 branches missed.">        if (cartItems == null || cartItems.isEmpty()) {</span>
+<span class="nc" id="L58">            throw new RuntimeException(&quot;Cart is empty&quot;);</span>
+        }
+
+<span class="nc" id="L61">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L62">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+
+        // Create order
+<span class="nc" id="L65">        Order order = new Order();</span>
+<span class="nc" id="L66">        order.setOrderNumber(generateOrderNumber());</span>
+<span class="nc" id="L67">        order.setUser(user);</span>
+<span class="nc" id="L68">        order.setStatus(Order.OrderStatus.PENDING);</span>
+        
+<span class="nc" id="L70">        BigDecimal totalAmount = BigDecimal.ZERO;</span>
+<span class="nc" id="L71">        Set&lt;OrderItem&gt; orderItems = new HashSet&lt;&gt;();</span>
+
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        for (CartItem cartItem : cartItems) {</span>
+            // Check if user is already enrolled
+<span class="nc" id="L75">            boolean alreadyEnrolled = enrollmentRepository.existsByStudentIdAndCourseId(</span>
+<span class="nc" id="L76">                    userId, cartItem.getCourse().getId());</span>
+            
+<span class="nc bnc" id="L78" title="All 2 branches missed.">            if (alreadyEnrolled) {</span>
+<span class="nc" id="L79">                continue; // Skip this item</span>
+            }
+
+<span class="nc" id="L82">            OrderItem orderItem = new OrderItem();</span>
+<span class="nc" id="L83">            orderItem.setOrder(order);</span>
+<span class="nc" id="L84">            orderItem.setCourse(cartItem.getCourse());</span>
+<span class="nc" id="L85">            orderItem.setPrice(cartItem.getPrice());</span>
+<span class="nc" id="L86">            orderItems.add(orderItem);</span>
+<span class="nc" id="L87">            totalAmount = totalAmount.add(cartItem.getPrice());</span>
+<span class="nc" id="L88">        }</span>
+
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if (orderItems.isEmpty()) {</span>
+<span class="nc" id="L91">            throw new RuntimeException(&quot;All courses in cart are already purchased&quot;);</span>
+        }
+
+<span class="nc" id="L94">        order.setItems(orderItems);</span>
+<span class="nc" id="L95">        order.setTotalAmount(totalAmount);</span>
+<span class="nc" id="L96">        orderRepository.save(order);</span>
+
+        // Create payment record
+<span class="nc" id="L99">        Payment payment = new Payment();</span>
+<span class="nc" id="L100">        payment.setOrder(order);</span>
+<span class="nc" id="L101">        payment.setAmount(totalAmount);</span>
+<span class="nc" id="L102">        payment.setMethod(Payment.PaymentMethod.STRIPE);</span>
+<span class="nc" id="L103">        payment.setStatus(Payment.PaymentStatus.PENDING);</span>
+<span class="nc" id="L104">        paymentRepository.save(payment);</span>
+
+        // Clear cart
+<span class="nc" id="L107">        cartItemRepository.deleteByCart(cart);</span>
+
+<span class="nc" id="L109">        return convertToDto(order);</span>
+    }
+
+    @Transactional
+    public void confirmOrder(Long orderId, String paymentIntentId) {
+<span class="nc" id="L114">        Order order = orderRepository.findById(orderId)</span>
+<span class="nc" id="L115">                .orElseThrow(() -&gt; new RuntimeException(&quot;Order not found&quot;));</span>
+
+<span class="nc" id="L117">        Payment payment = paymentRepository.findByOrder(order)</span>
+<span class="nc" id="L118">                .orElseThrow(() -&gt; new RuntimeException(&quot;Payment not found&quot;));</span>
+
+<span class="nc" id="L120">        payment.setStripePaymentIntentId(paymentIntentId);</span>
+<span class="nc" id="L121">        payment.setStatus(Payment.PaymentStatus.COMPLETED);</span>
+<span class="nc" id="L122">        payment.setProcessedAt(LocalDateTime.now());</span>
+<span class="nc" id="L123">        paymentRepository.save(payment);</span>
+
+<span class="nc" id="L125">        order.setStatus(Order.OrderStatus.COMPLETED);</span>
+<span class="nc" id="L126">        order.setCompletedAt(LocalDateTime.now());</span>
+<span class="nc" id="L127">        orderRepository.save(order);</span>
+
+        // Create enrollments for the user
+<span class="nc" id="L130">        User student = order.getUser();</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">        for (OrderItem item : order.getItems()) {</span>
+            // Check if enrollment already exists
+<span class="nc" id="L133">            boolean alreadyEnrolled = enrollmentRepository.existsByStudentIdAndCourseId(</span>
+<span class="nc" id="L134">                    student.getId(), item.getCourse().getId());</span>
+            
+<span class="nc bnc" id="L136" title="All 2 branches missed.">            if (!alreadyEnrolled) {</span>
+<span class="nc" id="L137">                Enrollment enrollment = new Enrollment();</span>
+<span class="nc" id="L138">                enrollment.setStudent(student);</span>
+<span class="nc" id="L139">                enrollment.setCourse(item.getCourse());</span>
+<span class="nc" id="L140">                enrollment.setEnrolledAt(LocalDateTime.now());</span>
+<span class="nc" id="L141">                enrollment.setStatus(Enrollment.EnrollmentStatus.ACTIVE);</span>
+<span class="nc" id="L142">                enrollment.setProgress(0.0);</span>
+<span class="nc" id="L143">                enrollmentRepository.save(enrollment);</span>
+            }
+<span class="nc" id="L145">        }</span>
+
+        // Envoyer email de confirmation de commande (erreurs ignorées pour ne pas bloquer)
+<span class="nc" id="L148">        try { emailService.sendOrderCompleted(order); } catch (Exception ignored) {}</span>
+        
+        // Create system notification about receipt being ready
+        try {
+<span class="nc" id="L152">            notificationService.createNotification(</span>
+<span class="nc" id="L153">                NotificationDto.builder()</span>
+<span class="nc" id="L154">                    .recipientId(student.getId())</span>
+<span class="nc" id="L155">                    .senderId(student.getId()) // System notification</span>
+<span class="nc" id="L156">                    .type(&quot;PAYMENT_COMPLETED&quot;)</span>
+<span class="nc" id="L157">                    .title(&quot;Payment Successful - Receipt Ready&quot;)</span>
+<span class="nc" id="L158">                    .message(&quot;Your payment has been completed successfully. Your receipt is ready. Go to your dashboard to view and download your transaction details.&quot;)</span>
+<span class="nc" id="L159">                    .referenceId(orderId)</span>
+<span class="nc" id="L160">                    .referenceType(&quot;ORDER&quot;)</span>
+<span class="nc" id="L161">                    .build()</span>
+            );
+<span class="nc" id="L163">        } catch (Exception ignored) {}</span>
+<span class="nc" id="L164">    }</span>
+
+    public List&lt;OrderDto&gt; getOrdersByUserId(Long userId) {
+<span class="nc" id="L167">        List&lt;Order&gt; orders = orderRepository.findByUserId(userId);</span>
+<span class="nc" id="L168">        return orders.stream()</span>
+<span class="nc" id="L169">                .map(this::convertToDto)</span>
+<span class="nc" id="L170">                .collect(Collectors.toList());</span>
+    }
+
+    public List&lt;OrderDto&gt; getAllOrders() {
+<span class="nc" id="L174">        List&lt;Order&gt; orders = orderRepository.findAll();</span>
+<span class="nc" id="L175">        return orders.stream()</span>
+<span class="nc" id="L176">                .map(this::convertToDto)</span>
+<span class="nc" id="L177">                .collect(Collectors.toList());</span>
+    }
+
+    public OrderDto getOrderById(Long orderId) {
+<span class="nc" id="L181">        Order order = orderRepository.findById(orderId)</span>
+<span class="nc" id="L182">                .orElseThrow(() -&gt; new RuntimeException(&quot;Order not found&quot;));</span>
+<span class="nc" id="L183">        return convertToDto(order);</span>
+    }
+
+    private String generateOrderNumber() {
+<span class="nc" id="L187">        return &quot;ORD-&quot; + System.currentTimeMillis() + &quot;-&quot; + (int)(Math.random() * 1000);</span>
+    }
+
+    private OrderDto convertToDto(Order order) {
+<span class="nc" id="L191">        OrderDto dto = new OrderDto();</span>
+<span class="nc" id="L192">        dto.setId(order.getId());</span>
+<span class="nc" id="L193">        dto.setOrderNumber(order.getOrderNumber());</span>
+<span class="nc" id="L194">        dto.setUserId(order.getUser().getId());</span>
+        
+        // Add user details for admin view
+<span class="nc bnc" id="L197" title="All 2 branches missed.">        if (order.getUser() != null) {</span>
+<span class="nc" id="L198">            dto.setUserEmail(order.getUser().getEmail());</span>
+<span class="nc" id="L199">            dto.setUserName(order.getUser().getFirstName() + &quot; &quot; + order.getUser().getLastName());</span>
+        }
+        
+<span class="nc" id="L202">        dto.setTotalAmount(order.getTotalAmount());</span>
+<span class="nc" id="L203">        dto.setStatus(order.getStatus());</span>
+<span class="nc" id="L204">        dto.setCreatedAt(order.getCreatedAt());</span>
+<span class="nc" id="L205">        dto.setCompletedAt(order.getCompletedAt());</span>
+
+        // Fetch order items explicitly to avoid lazy loading issues
+<span class="nc" id="L208">        List&lt;OrderItem&gt; items = orderItemRepository.findByOrder(order);</span>
+<span class="nc bnc" id="L209" title="All 4 branches missed.">        if (items != null &amp;&amp; !items.isEmpty()) {</span>
+<span class="nc" id="L210">            List&lt;OrderDto.OrderItemDto&gt; itemDtos = items.stream()</span>
+<span class="nc" id="L211">                    .map(this::convertItemToDto)</span>
+<span class="nc" id="L212">                    .collect(Collectors.toList());</span>
+<span class="nc" id="L213">            dto.setItems(itemDtos);</span>
+        }
+
+<span class="nc bnc" id="L216" title="All 2 branches missed.">        if (order.getPayment() != null) {</span>
+<span class="nc" id="L217">            OrderDto.PaymentDto paymentDto = new OrderDto.PaymentDto();</span>
+<span class="nc" id="L218">            Payment payment = order.getPayment();</span>
+<span class="nc" id="L219">            paymentDto.setId(payment.getId());</span>
+<span class="nc" id="L220">            paymentDto.setAmount(payment.getAmount());</span>
+<span class="nc" id="L221">            paymentDto.setMethod(payment.getMethod());</span>
+<span class="nc" id="L222">            paymentDto.setStatus(payment.getStatus());</span>
+<span class="nc" id="L223">            paymentDto.setStripePaymentIntentId(payment.getStripePaymentIntentId());</span>
+<span class="nc" id="L224">            paymentDto.setCreatedAt(payment.getCreatedAt());</span>
+<span class="nc" id="L225">            paymentDto.setProcessedAt(payment.getProcessedAt());</span>
+<span class="nc" id="L226">            dto.setPayment(paymentDto);</span>
+        }
+
+<span class="nc" id="L229">        return dto;</span>
+    }
+
+    private OrderDto.OrderItemDto convertItemToDto(OrderItem item) {
+<span class="nc" id="L233">        OrderDto.OrderItemDto dto = new OrderDto.OrderItemDto();</span>
+<span class="nc" id="L234">        dto.setId(item.getId());</span>
+<span class="nc" id="L235">        dto.setCourseId(item.getCourse().getId());</span>
+<span class="nc" id="L236">        dto.setCourseTitle(item.getCourse().getTitle());</span>
+<span class="nc" id="L237">        dto.setPrice(item.getPrice());</span>
+<span class="nc" id="L238">        dto.setThumbnailImage(item.getCourse().getThumbnailImage());</span>
+<span class="nc" id="L239">        return dto;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

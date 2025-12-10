@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LessonController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">LessonController.java</span></div><h1>LessonController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.LessonRequest;
+import com.example.learning_service.dto.LessonResponse;
+import com.example.learning_service.entity.Lesson;
+import com.example.learning_service.service.LessonService;
+import com.example.learning_service.service.FileStorageService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/lessons&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+<span class="nc" id="L23">@Slf4j</span>
+public class LessonController {
+    
+    private final LessonService lessonService;
+    private final FileStorageService fileStorageService;
+    
+    @PostMapping
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;LessonResponse&gt; createLesson(@Valid @RequestBody LessonRequest request) {
+        try {
+<span class="nc" id="L33">            Lesson lesson = lessonService.createLesson(request);</span>
+<span class="nc" id="L34">            LessonResponse response = LessonResponse.fromEntity(lesson);</span>
+<span class="nc" id="L35">            return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+<span class="nc" id="L36">        } catch (Exception e) {</span>
+<span class="nc" id="L37">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @PostMapping(value = &quot;/with-video&quot;, consumes = &quot;multipart/form-data&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;LessonResponse&gt; createLessonWithVideo(
+            @RequestParam(&quot;title&quot;) String title,
+            @RequestParam(&quot;description&quot;) String description,
+            @RequestParam(&quot;moduleId&quot;) Long moduleId,
+            @RequestParam(value = &quot;videoDuration&quot;, defaultValue = &quot;0&quot;) Long videoDuration,
+            @RequestParam(value = &quot;type&quot;, defaultValue = &quot;VIDEO&quot;) String type,
+            @RequestParam(value = &quot;videoFile&quot;, required = false) MultipartFile videoFile) {
+        try {
+<span class="nc" id="L51">            log.info(&quot;=== CREATING LESSON WITH VIDEO ===&quot;);</span>
+<span class="nc" id="L52">            log.info(&quot;Title: {}, ModuleId: {}, Duration: {}, Type: {}&quot;, title, moduleId, videoDuration, type);</span>
+<span class="nc bnc" id="L53" title="All 4 branches missed.">            log.info(&quot;Video file provided: {}&quot;, videoFile != null &amp;&amp; !videoFile.isEmpty());</span>
+            
+<span class="nc" id="L55">            LessonRequest request = new LessonRequest();</span>
+<span class="nc" id="L56">            request.setTitle(title);</span>
+<span class="nc" id="L57">            request.setDescription(description);</span>
+<span class="nc" id="L58">            request.setModuleId(moduleId);</span>
+<span class="nc" id="L59">            request.setVideoDuration(videoDuration);</span>
+<span class="nc" id="L60">            request.setType(Lesson.LessonType.valueOf(type));</span>
+            
+            // Handle video file upload
+<span class="nc bnc" id="L63" title="All 4 branches missed.">            if (videoFile != null &amp;&amp; !videoFile.isEmpty()) {</span>
+<span class="nc" id="L64">                log.info(&quot;Video file details - Name: {}, Size: {}, ContentType: {}&quot;, </span>
+<span class="nc" id="L65">                    videoFile.getOriginalFilename(), videoFile.getSize(), videoFile.getContentType());</span>
+                
+<span class="nc bnc" id="L67" title="All 2 branches missed.">                if (fileStorageService.isVideoFile(videoFile)) {</span>
+<span class="nc" id="L68">                    String videoPath = fileStorageService.storeFile(videoFile, &quot;lessons/videos&quot;);</span>
+<span class="nc" id="L69">                    log.info(&quot;Video stored at path: {}&quot;, videoPath);</span>
+                    
+                    // videoPath is like &quot;lessons/videos/uuid.mp4&quot;, extract just the filename
+<span class="nc" id="L72">                    String storedFileName = videoPath.substring(videoPath.lastIndexOf(&quot;/&quot;) + 1);</span>
+<span class="nc" id="L73">                    log.info(&quot;Extracted filename: {}&quot;, storedFileName);</span>
+                    
+<span class="nc" id="L75">                    request.setVideoUrl(videoPath);</span>
+<span class="nc" id="L76">                    request.setVideoFileName(storedFileName); // Store the actual stored filename (UUID + extension)</span>
+                    
+<span class="nc" id="L78">                    log.info(&quot;Request videoUrl: {}, videoFileName: {}&quot;, request.getVideoUrl(), request.getVideoFileName());</span>
+<span class="nc" id="L79">                } else {</span>
+<span class="nc" id="L80">                    log.warn(&quot;File is not a valid video file: {}&quot;, videoFile.getContentType());</span>
+                }
+            } else {
+<span class="nc" id="L83">                log.info(&quot;No video file provided for lesson creation&quot;);</span>
+            }
+            
+<span class="nc" id="L86">            Lesson lesson = lessonService.createLesson(request);</span>
+<span class="nc" id="L87">            log.info(&quot;Lesson created successfully - ID: {}, videoUrl: {}, videoFileName: {}&quot;, </span>
+<span class="nc" id="L88">                lesson.getId(), lesson.getVideoUrl(), lesson.getVideoFileName());</span>
+            
+<span class="nc" id="L90">            LessonResponse response = LessonResponse.fromEntity(lesson);</span>
+<span class="nc" id="L91">            log.info(&quot;Response - videoUrl: {}, videoFileName: {}&quot;, response.getVideoUrl(), response.getVideoFileName());</span>
+            
+<span class="nc" id="L93">            return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+<span class="nc" id="L94">        } catch (Exception e) {</span>
+<span class="nc" id="L95">            log.error(&quot;ERROR creating lesson with video: &quot;, e);</span>
+<span class="nc" id="L96">            e.printStackTrace();</span>
+<span class="nc" id="L97">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @PutMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;LessonResponse&gt; updateLesson(@PathVariable Long id, @Valid @RequestBody LessonRequest request) {
+        try {
+<span class="nc" id="L105">            Lesson lesson = lessonService.updateLesson(id, request);</span>
+<span class="nc" id="L106">            LessonResponse response = LessonResponse.fromEntity(lesson);</span>
+<span class="nc" id="L107">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L108">        } catch (Exception e) {</span>
+<span class="nc" id="L109">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @PutMapping(value = &quot;/{id}/with-video&quot;, consumes = &quot;multipart/form-data&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;LessonResponse&gt; updateLessonWithVideo(
+            @PathVariable Long id,
+            @RequestParam(&quot;title&quot;) String title,
+            @RequestParam(&quot;description&quot;) String description,
+            @RequestParam(&quot;moduleId&quot;) Long moduleId,
+            @RequestParam(value = &quot;videoDuration&quot;, defaultValue = &quot;0&quot;) Long videoDuration,
+            @RequestParam(value = &quot;type&quot;, defaultValue = &quot;VIDEO&quot;) String type,
+            @RequestParam(value = &quot;videoFile&quot;, required = false) MultipartFile videoFile) {
+        try {
+<span class="nc" id="L124">            log.info(&quot;=== UPDATING LESSON WITH VIDEO ===&quot;);</span>
+<span class="nc" id="L125">            log.info(&quot;Lesson ID: {}, Title: {}, ModuleId: {}, Duration: {}, Type: {}&quot;, </span>
+                id, title, moduleId, videoDuration, type);
+<span class="nc bnc" id="L127" title="All 4 branches missed.">            log.info(&quot;Video file provided: {}&quot;, videoFile != null &amp;&amp; !videoFile.isEmpty());</span>
+            
+            // Get existing lesson first to check current state
+<span class="nc" id="L130">            Lesson existingLesson = lessonService.getLessonById(id);</span>
+<span class="nc" id="L131">            log.info(&quot;Existing lesson - videoUrl: {}, videoFileName: {}, videoDuration: {}&quot;, </span>
+<span class="nc" id="L132">                existingLesson.getVideoUrl(), existingLesson.getVideoFileName(), existingLesson.getVideoDuration());</span>
+            
+<span class="nc" id="L134">            LessonRequest request = new LessonRequest();</span>
+<span class="nc" id="L135">            request.setTitle(title);</span>
+<span class="nc" id="L136">            request.setDescription(description);</span>
+<span class="nc" id="L137">            request.setModuleId(moduleId);</span>
+<span class="nc" id="L138">            request.setVideoDuration(videoDuration);</span>
+<span class="nc" id="L139">            request.setType(Lesson.LessonType.valueOf(type));</span>
+            
+            // Handle video file upload
+<span class="nc bnc" id="L142" title="All 4 branches missed.">            if (videoFile != null &amp;&amp; !videoFile.isEmpty()) {</span>
+<span class="nc" id="L143">                log.info(&quot;New video file details - Name: {}, Size: {}, ContentType: {}&quot;, </span>
+<span class="nc" id="L144">                    videoFile.getOriginalFilename(), videoFile.getSize(), videoFile.getContentType());</span>
+                
+<span class="nc bnc" id="L146" title="All 2 branches missed.">                if (fileStorageService.isVideoFile(videoFile)) {</span>
+                    // Delete old video file if it exists
+<span class="nc bnc" id="L148" title="All 2 branches missed.">                    if (existingLesson.getVideoFileName() != null) {</span>
+                        try {
+<span class="nc" id="L150">                            String oldVideoPath = &quot;lessons/videos/&quot; + existingLesson.getVideoFileName();</span>
+<span class="nc" id="L151">                            log.info(&quot;Deleting old video file: {}&quot;, oldVideoPath);</span>
+<span class="nc" id="L152">                            fileStorageService.deleteFile(oldVideoPath);</span>
+<span class="nc" id="L153">                            log.info(&quot;Old video file deleted successfully&quot;);</span>
+<span class="nc" id="L154">                        } catch (Exception e) {</span>
+<span class="nc" id="L155">                            log.error(&quot;Error deleting old video file: {}&quot;, e.getMessage());</span>
+                            // Continue anyway - old file might not exist
+<span class="nc" id="L157">                        }</span>
+                    }
+                    
+<span class="nc" id="L160">                    String videoPath = fileStorageService.storeFile(videoFile, &quot;lessons/videos&quot;);</span>
+<span class="nc" id="L161">                    log.info(&quot;New video stored at path: {}&quot;, videoPath);</span>
+                    
+                    // videoPath is like &quot;lessons/videos/uuid.mp4&quot;, extract just the filename
+<span class="nc" id="L164">                    String storedFileName = videoPath.substring(videoPath.lastIndexOf(&quot;/&quot;) + 1);</span>
+<span class="nc" id="L165">                    log.info(&quot;Extracted filename: {}&quot;, storedFileName);</span>
+                    
+<span class="nc" id="L167">                    request.setVideoUrl(videoPath);</span>
+<span class="nc" id="L168">                    request.setVideoFileName(storedFileName);</span>
+                    
+<span class="nc" id="L170">                    log.info(&quot;Request videoUrl: {}, videoFileName: {}&quot;, request.getVideoUrl(), request.getVideoFileName());</span>
+<span class="nc" id="L171">                } else {</span>
+<span class="nc" id="L172">                    log.warn(&quot;File is not a valid video file: {}&quot;, videoFile.getContentType());</span>
+                }
+            } else {
+                // No new video file provided - preserve existing video information
+<span class="nc" id="L176">                log.info(&quot;No new video file - preserving existing video information&quot;);</span>
+                
+                // Only preserve video info if it exists (not null)
+<span class="nc bnc" id="L179" title="All 2 branches missed.">                if (existingLesson.getVideoUrl() != null) {</span>
+<span class="nc" id="L180">                    request.setVideoUrl(existingLesson.getVideoUrl());</span>
+<span class="nc" id="L181">                    log.info(&quot;Preserved videoUrl: {}&quot;, existingLesson.getVideoUrl());</span>
+                } else {
+<span class="nc" id="L183">                    log.warn(&quot;Existing lesson has no videoUrl - this might be a problem&quot;);</span>
+                }
+                
+<span class="nc bnc" id="L186" title="All 2 branches missed.">                if (existingLesson.getVideoFileName() != null) {</span>
+<span class="nc" id="L187">                    request.setVideoFileName(existingLesson.getVideoFileName());</span>
+<span class="nc" id="L188">                    log.info(&quot;Preserved videoFileName: {}&quot;, existingLesson.getVideoFileName());</span>
+                } else {
+<span class="nc" id="L190">                    log.warn(&quot;Existing lesson has no videoFileName - this might be a problem&quot;);</span>
+                }
+                
+                // Also preserve the existing video duration if not provided or is 0
+<span class="nc bnc" id="L194" title="All 6 branches missed.">                if ((videoDuration == null || videoDuration == 0) &amp;&amp; existingLesson.getVideoDuration() != null) {</span>
+<span class="nc" id="L195">                    request.setVideoDuration(existingLesson.getVideoDuration());</span>
+<span class="nc" id="L196">                    log.info(&quot;Preserved videoDuration: {}&quot;, existingLesson.getVideoDuration());</span>
+                }
+            }
+            
+<span class="nc" id="L200">            log.info(&quot;About to update lesson with request - videoUrl: {}, videoFileName: {}, videoDuration: {}&quot;, </span>
+<span class="nc" id="L201">                request.getVideoUrl(), request.getVideoFileName(), request.getVideoDuration());</span>
+            
+<span class="nc" id="L203">            Lesson lesson = lessonService.updateLesson(id, request);</span>
+<span class="nc" id="L204">            log.info(&quot;Lesson updated successfully - ID: {}, videoUrl: {}, videoFileName: {}&quot;, </span>
+<span class="nc" id="L205">                lesson.getId(), lesson.getVideoUrl(), lesson.getVideoFileName());</span>
+            
+<span class="nc" id="L207">            LessonResponse response = LessonResponse.fromEntity(lesson);</span>
+<span class="nc" id="L208">            log.info(&quot;Response - videoUrl: {}, videoFileName: {}&quot;, response.getVideoUrl(), response.getVideoFileName());</span>
+            
+<span class="nc" id="L210">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L211">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L212">            log.error(&quot;Invalid argument error updating lesson {}: {}&quot;, id, e.getMessage());</span>
+<span class="nc" id="L213">            e.printStackTrace();</span>
+<span class="nc" id="L214">            return ResponseEntity.badRequest().body(null);</span>
+<span class="nc" id="L215">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L216">            log.error(&quot;Runtime error updating lesson {}: {}&quot;, id, e.getMessage());</span>
+<span class="nc" id="L217">            e.printStackTrace();</span>
+<span class="nc" id="L218">            return ResponseEntity.badRequest().body(null);</span>
+<span class="nc" id="L219">        } catch (Exception e) {</span>
+<span class="nc" id="L220">            log.error(&quot;Unexpected error updating lesson {} with video: &quot;, id, e);</span>
+<span class="nc" id="L221">            e.printStackTrace();</span>
+<span class="nc" id="L222">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+    
+    @DeleteMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;Void&gt; deleteLesson(@PathVariable Long id) {
+        try {
+<span class="nc" id="L230">            lessonService.deleteLesson(id);</span>
+<span class="nc" id="L231">            return ResponseEntity.noContent().build();</span>
+<span class="nc" id="L232">        } catch (Exception e) {</span>
+<span class="nc" id="L233">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/module/{moduleId}&quot;)
+    public ResponseEntity&lt;List&lt;LessonResponse&gt;&gt; getLessonsByModule(@PathVariable Long moduleId) {
+        try {
+<span class="nc" id="L240">            List&lt;Lesson&gt; lessons = lessonService.getLessonsByModule(moduleId);</span>
+<span class="nc" id="L241">            List&lt;LessonResponse&gt; responses = lessons.stream()</span>
+<span class="nc" id="L242">                .map(LessonResponse::fromEntity)</span>
+<span class="nc" id="L243">                .collect(java.util.stream.Collectors.toList());</span>
+<span class="nc" id="L244">            return ResponseEntity.ok(responses);</span>
+<span class="nc" id="L245">        } catch (Exception e) {</span>
+<span class="nc" id="L246">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    public ResponseEntity&lt;List&lt;LessonResponse&gt;&gt; getLessonsByCourse(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L253">            List&lt;Lesson&gt; lessons = lessonService.getLessonsByCourse(courseId);</span>
+<span class="nc" id="L254">            List&lt;LessonResponse&gt; responses = lessons.stream()</span>
+<span class="nc" id="L255">                .map(LessonResponse::fromEntity)</span>
+<span class="nc" id="L256">                .collect(java.util.stream.Collectors.toList());</span>
+<span class="nc" id="L257">            return ResponseEntity.ok(responses);</span>
+<span class="nc" id="L258">        } catch (Exception e) {</span>
+<span class="nc" id="L259">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;LessonResponse&gt; getLessonById(@PathVariable Long id) {
+        try {
+<span class="nc" id="L266">            Lesson lesson = lessonService.getLessonById(id);</span>
+<span class="nc" id="L267">            LessonResponse response = LessonResponse.fromEntity(lesson);</span>
+<span class="nc" id="L268">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L269">        } catch (Exception e) {</span>
+<span class="nc" id="L270">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

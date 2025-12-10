@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnrollmentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">EnrollmentService.java</span></div><h1>EnrollmentService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.entity.Course;
+import com.example.learning_service.entity.Enrollment;
+import com.example.learning_service.entity.Order;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.CourseRepository;
+import com.example.learning_service.repository.EnrollmentRepository;
+import com.example.learning_service.repository.OrderRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class EnrollmentService {
+
+    private final EnrollmentRepository enrollmentRepository;
+    private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
+    private final EmailService emailService;
+
+    public Enrollment enrollInCourse(Long userId, Long courseId) {
+<span class="nc" id="L32">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L33">                .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+        
+<span class="nc" id="L35">        Course course = courseRepository.findById(courseId)</span>
+<span class="nc" id="L36">                .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+
+        // Check if user is already enrolled
+<span class="nc" id="L39">        Optional&lt;Enrollment&gt; existingEnrollment = enrollmentRepository</span>
+<span class="nc" id="L40">                .findByStudentIdAndCourseId(userId, courseId);</span>
+        
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        if (existingEnrollment.isPresent()) {</span>
+<span class="nc" id="L43">            throw new RuntimeException(&quot;User is already enrolled in this course&quot;);</span>
+        }
+
+        // For paid courses, check if user has a completed order
+<span class="nc bnc" id="L47" title="All 4 branches missed.">        if (course.getPrice() != null &amp;&amp; course.getPrice().compareTo(BigDecimal.ZERO) &gt; 0) {</span>
+            // Check if user has a completed order with this course
+<span class="nc" id="L49">            boolean hasPaidOrder = orderRepository.existsByUserIdAndCourseIdAndStatus(userId, courseId, Order.OrderStatus.COMPLETED);</span>
+            
+<span class="nc bnc" id="L51" title="All 2 branches missed.">            if (!hasPaidOrder) {</span>
+<span class="nc" id="L52">                throw new RuntimeException(&quot;You must purchase this course before enrolling&quot;);</span>
+            }
+        }
+
+<span class="nc" id="L56">        Enrollment enrollment = new Enrollment();</span>
+<span class="nc" id="L57">        enrollment.setStudent(user);</span>
+<span class="nc" id="L58">        enrollment.setCourse(course);</span>
+<span class="nc" id="L59">        enrollment.setEnrolledAt(LocalDateTime.now());</span>
+<span class="nc" id="L60">        enrollment.setProgress(0.0);</span>
+<span class="nc" id="L61">        enrollment.setStatus(Enrollment.EnrollmentStatus.ACTIVE);</span>
+
+<span class="nc" id="L63">        Enrollment saved = enrollmentRepository.save(enrollment);</span>
+        // Envoyer un email si inscription directe (cours gratuit)
+<span class="nc" id="L65">        try { emailService.sendEnrollmentConfirmed(saved); } catch (Exception ignored) {}</span>
+<span class="nc" id="L66">        return saved;</span>
+    }
+
+    public void unenrollFromCourse(Long userId, Long courseId) {
+        // Check for active enrollment first
+<span class="nc" id="L71">        Optional&lt;Enrollment&gt; enrollmentOpt = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId);</span>
+        
+<span class="nc bnc" id="L73" title="All 2 branches missed.">        if (enrollmentOpt.isEmpty()) {</span>
+<span class="nc" id="L74">            throw new RuntimeException(&quot;Enrollment not found&quot;);</span>
+        }
+        
+<span class="nc" id="L77">        Enrollment enrollment = enrollmentOpt.get();</span>
+        
+        // Only allow unenrolling from ACTIVE enrollments
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (enrollment.getStatus() != Enrollment.EnrollmentStatus.ACTIVE) {</span>
+<span class="nc" id="L81">            throw new RuntimeException(&quot;Cannot unenroll from a course that is &quot; + enrollment.getStatus().name().toLowerCase());</span>
+        }
+        
+        // Update status instead of deleting to preserve history
+<span class="nc" id="L85">        enrollment.setStatus(Enrollment.EnrollmentStatus.DROPPED);</span>
+<span class="nc" id="L86">        enrollmentRepository.save(enrollment);</span>
+<span class="nc" id="L87">    }</span>
+
+    public List&lt;Enrollment&gt; getUserEnrollments(Long userId) {
+        // Return both ACTIVE and COMPLETED enrollments so users can access completed courses
+<span class="nc" id="L91">        return enrollmentRepository.findByStudentId(userId).stream()</span>
+<span class="nc bnc" id="L92" title="All 2 branches missed.">                .filter(e -&gt; e.getStatus() == Enrollment.EnrollmentStatus.ACTIVE || </span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">                            e.getStatus() == Enrollment.EnrollmentStatus.COMPLETED)</span>
+<span class="nc" id="L94">                .toList();</span>
+    }
+
+    public boolean isUserEnrolled(Long userId, Long courseId) {
+        // Check for ACTIVE or COMPLETED enrollment (users should still have access to completed courses)
+<span class="nc" id="L99">        Optional&lt;Enrollment&gt; enrollment = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId);</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">        return enrollment.isPresent() &amp;&amp; </span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">               (enrollment.get().getStatus() == Enrollment.EnrollmentStatus.ACTIVE ||</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">                enrollment.get().getStatus() == Enrollment.EnrollmentStatus.COMPLETED);</span>
+    }
+
+    public Optional&lt;Enrollment&gt; getEnrollment(Long userId, Long courseId) {
+<span class="nc" id="L106">        return enrollmentRepository.findByStudentIdAndCourseId(userId, courseId);</span>
+    }
+
+    public Enrollment updateProgress(Long enrollmentId, Double progress) {
+<span class="nc" id="L110">        Enrollment enrollment = enrollmentRepository.findById(enrollmentId)</span>
+<span class="nc" id="L111">                .orElseThrow(() -&gt; new RuntimeException(&quot;Enrollment not found&quot;));</span>
+        
+<span class="nc" id="L113">        enrollment.setProgress(progress);</span>
+        
+        // Mark as completed if progress is 100%
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (progress &gt;= 100.0) {</span>
+<span class="nc" id="L117">            enrollment.setStatus(Enrollment.EnrollmentStatus.COMPLETED);</span>
+<span class="nc" id="L118">            enrollment.setCompletedAt(LocalDateTime.now());</span>
+        }
+        
+<span class="nc" id="L121">        return enrollmentRepository.save(enrollment);</span>
+    }
+
+    public List&lt;Enrollment&gt; getCourseEnrollments(Long courseId) {
+<span class="nc" id="L125">        return enrollmentRepository.findByCourseId(courseId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

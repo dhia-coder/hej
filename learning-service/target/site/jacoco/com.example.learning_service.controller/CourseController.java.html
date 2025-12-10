@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CourseController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">CourseController.java</span></div><h1>CourseController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.CourseDTO;
+import com.example.learning_service.dto.CourseDetailsResponse;
+import com.example.learning_service.dto.CreateCourseRequest;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.EnrollmentRepository;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.service.CourseService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/courses&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class CourseController {
+
+    private final CourseService courseService;
+    private final UserRepository userRepository;
+    private final EnrollmentRepository enrollmentRepository;
+
+    @GetMapping(&quot;/public&quot;)
+    public ResponseEntity&lt;List&lt;CourseDTO&gt;&gt; getPublishedCourses() {
+<span class="nc" id="L35">        List&lt;CourseDTO&gt; courses = courseService.getPublishedCourses();</span>
+<span class="nc" id="L36">        return ResponseEntity.ok(courses);</span>
+    }
+
+    @GetMapping(&quot;/categories&quot;)
+    public ResponseEntity&lt;List&lt;String&gt;&gt; getCategories() {
+<span class="nc" id="L41">        List&lt;String&gt; categories = courseService.getCategories();</span>
+<span class="nc" id="L42">        return ResponseEntity.ok(categories);</span>
+    }
+
+    @GetMapping(&quot;/tags&quot;)
+    public ResponseEntity&lt;List&lt;String&gt;&gt; getTags() {
+<span class="nc" id="L47">        List&lt;String&gt; tags = courseService.getTags();</span>
+<span class="nc" id="L48">        return ResponseEntity.ok(tags);</span>
+    }
+
+    @GetMapping
+    public ResponseEntity&lt;List&lt;CourseDTO&gt;&gt; getAllCourses() {
+<span class="nc" id="L53">        List&lt;CourseDTO&gt; courses = courseService.getAllCourses();</span>
+<span class="nc" id="L54">        return ResponseEntity.ok(courses);</span>
+    }
+
+    @GetMapping(&quot;/my-courses&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;List&lt;CourseDTO&gt;&gt; getTeacherCourses() {
+<span class="nc" id="L60">        List&lt;CourseDTO&gt; courses = courseService.getTeacherCourses();</span>
+<span class="nc" id="L61">        return ResponseEntity.ok(courses);</span>
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; getCourseById(@PathVariable Long id) {
+<span class="nc" id="L66">        CourseDTO course = courseService.getCourseById(id);</span>
+<span class="nc" id="L67">        return ResponseEntity.ok(course);</span>
+    }
+
+    @GetMapping(&quot;/{id}/details&quot;)
+    public ResponseEntity&lt;CourseDetailsResponse&gt; getCourseDetails(@PathVariable Long id) {
+<span class="nc" id="L72">        Long userId = getCurrentUserId();</span>
+<span class="nc" id="L73">        CourseDetailsResponse courseDetails = courseService.getCourseDetails(id, userId);</span>
+<span class="nc" id="L74">        return ResponseEntity.ok(courseDetails);</span>
+    }
+
+    @GetMapping(&quot;/{id}/students&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; getCourseStudents(@PathVariable Long id) {
+        try {
+<span class="nc" id="L81">            Map&lt;String, Object&gt; students = courseService.getCourseStudents(id);</span>
+<span class="nc" id="L82">            return ResponseEntity.ok(students);</span>
+<span class="nc" id="L83">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L84">            return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+        }
+    }
+
+    private Long getCurrentUserId() {
+        try {
+<span class="nc" id="L90">            Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L91" title="All 6 branches missed.">            if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+<span class="nc" id="L92">                String authName = auth.getName();</span>
+                try {
+                    // Try to parse as Long first (if it's a user ID)
+<span class="nc" id="L95">                    return Long.parseLong(authName);</span>
+<span class="nc" id="L96">                } catch (NumberFormatException e) {</span>
+                    // If it's an email, find user by email
+<span class="nc" id="L98">                    User user = userRepository.findByEmail(authName).orElse(null);</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">                    if (user != null) {</span>
+<span class="nc" id="L100">                        return user.getId();</span>
+                    }
+                }
+            }
+<span class="nc" id="L104">        } catch (Exception e) {</span>
+            // If authentication fails, return null (anonymous user)
+<span class="nc" id="L106">        }</span>
+<span class="nc" id="L107">        return null;</span>
+    }
+
+    @PostMapping
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; createCourse(@Valid @RequestBody CreateCourseRequest request) {
+<span class="nc" id="L113">        CourseDTO course = courseService.createCourse(request);</span>
+<span class="nc" id="L114">        return ResponseEntity.ok(course);</span>
+    }
+
+    @PutMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; updateCourse(@PathVariable Long id, @Valid @RequestBody CreateCourseRequest request) {
+<span class="nc" id="L120">        CourseDTO course = courseService.updateCourse(id, request);</span>
+<span class="nc" id="L121">        return ResponseEntity.ok(course);</span>
+    }
+
+    @PostMapping(&quot;/{id}/thumbnail&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; uploadThumbnail(@PathVariable Long id, @RequestParam(&quot;file&quot;) MultipartFile file) {
+        try {
+<span class="nc" id="L128">            CourseDTO course = courseService.uploadCourseThumbnail(id, file);</span>
+<span class="nc" id="L129">            return ResponseEntity.ok(course);</span>
+<span class="nc" id="L130">        } catch (IOException e) {</span>
+<span class="nc" id="L131">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @PostMapping(&quot;/{id}/preview-video&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; uploadPreviewVideo(@PathVariable Long id, @RequestParam(&quot;file&quot;) MultipartFile file) {
+        try {
+<span class="nc" id="L139">            CourseDTO course = courseService.uploadPreviewVideo(id, file);</span>
+<span class="nc" id="L140">            return ResponseEntity.ok(course);</span>
+<span class="nc" id="L141">        } catch (IOException e) {</span>
+<span class="nc" id="L142">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @PutMapping(&quot;/{id}/publish&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;CourseDTO&gt; publishCourse(@PathVariable Long id) {
+<span class="nc" id="L149">        CourseDTO course = courseService.publishCourse(id);</span>
+<span class="nc" id="L150">        return ResponseEntity.ok(course);</span>
+    }
+
+    @GetMapping(&quot;/{id}/delete-info&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Map&lt;String, Object&gt;&gt; getCourseDeleteInfo(@PathVariable Long id) {
+<span class="nc" id="L156">        Map&lt;String, Object&gt; info = courseService.getCourseDeleteInfo(id);</span>
+<span class="nc" id="L157">        return ResponseEntity.ok(info);</span>
+    }
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; deleteCourse(@PathVariable Long id) {
+<span class="nc" id="L163">        courseService.deleteCourse(id);</span>
+<span class="nc" id="L164">        return ResponseEntity.ok().build();</span>
+    }
+    
+    @DeleteMapping(&quot;/admin/delete-all&quot;)
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; deleteAllCourses() {
+<span class="nc" id="L170">        courseService.deleteAllCourses();</span>
+<span class="nc" id="L171">        return ResponseEntity.ok().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

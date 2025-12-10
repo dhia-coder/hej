@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComplaintController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">ComplaintController.java</span></div><h1>ComplaintController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.entity.Complaint;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.UserRepository;
+import com.example.learning_service.service.ComplaintService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api/complaints&quot;)
+@RequiredArgsConstructor
+<span class="nc" id="L22">@Slf4j</span>
+@CrossOrigin(origins = &quot;*&quot;)
+public class ComplaintController {
+    
+    private final ComplaintService complaintService;
+    private final UserRepository userRepository;
+
+    @PostMapping
+    public ResponseEntity&lt;Complaint&gt; createComplaint(
+            @RequestBody Map&lt;String, Object&gt; request) {
+        try {
+<span class="nc" id="L33">            Long studentId = Long.valueOf(request.get(&quot;studentId&quot;).toString());</span>
+<span class="nc" id="L34">            Long courseId = Long.valueOf(request.get(&quot;courseId&quot;).toString());</span>
+<span class="nc" id="L35">            String subject = request.get(&quot;subject&quot;).toString();</span>
+<span class="nc" id="L36">            String message = request.get(&quot;message&quot;).toString();</span>
+            
+<span class="nc" id="L38">            Complaint complaint = complaintService.createComplaint(studentId, courseId, subject, message);</span>
+<span class="nc" id="L39">            return ResponseEntity.ok(complaint);</span>
+<span class="nc" id="L40">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L41">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/teacher/{teacherId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;List&lt;Complaint&gt;&gt; getTeacherComplaints(@PathVariable Long teacherId) {
+        try {
+<span class="nc" id="L49">            Long currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L50">            boolean isAdmin = isCurrentUserAdmin();</span>
+            
+            // Teachers can only see their own complaints, admins can see any teacher's complaints
+<span class="nc bnc" id="L53" title="All 4 branches missed.">            if (!isAdmin &amp;&amp; !currentUserId.equals(teacherId)) {</span>
+<span class="nc" id="L54">                log.error(&quot;Teacher {} attempted to access complaints for teacher {}&quot;, currentUserId, teacherId);</span>
+<span class="nc" id="L55">                return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();</span>
+            }
+            
+<span class="nc" id="L58">            List&lt;Complaint&gt; complaints = complaintService.getComplaintsByTeacher(teacherId);</span>
+<span class="nc" id="L59">            return ResponseEntity.ok(complaints);</span>
+<span class="nc" id="L60">        } catch (Exception e) {</span>
+<span class="nc" id="L61">            log.error(&quot;Error getting teacher complaints: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L62">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/my-complaints&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;List&lt;Complaint&gt;&gt; getMyComplaints() {
+        try {
+<span class="nc" id="L70">            Long currentUserId = getCurrentUserId();</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">            if (currentUserId == null) {</span>
+<span class="nc" id="L72">                return ResponseEntity.badRequest().build();</span>
+            }
+<span class="nc" id="L74">            List&lt;Complaint&gt; complaints = complaintService.getComplaintsByTeacher(currentUserId);</span>
+<span class="nc" id="L75">            return ResponseEntity.ok(complaints);</span>
+<span class="nc" id="L76">        } catch (Exception e) {</span>
+<span class="nc" id="L77">            log.error(&quot;Error getting my complaints: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L78">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/student/{studentId}&quot;)
+    public ResponseEntity&lt;List&lt;Complaint&gt;&gt; getStudentComplaints(@PathVariable Long studentId) {
+<span class="nc" id="L84">        List&lt;Complaint&gt; complaints = complaintService.getComplaintsByStudent(studentId);</span>
+<span class="nc" id="L85">        return ResponseEntity.ok(complaints);</span>
+    }
+
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;List&lt;Complaint&gt;&gt; getCourseComplaints(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L92">            Long currentUserId = getCurrentUserId();</span>
+<span class="nc" id="L93">            boolean isAdmin = isCurrentUserAdmin();</span>
+            
+            // Get complaints and verify ownership for teachers
+<span class="nc" id="L96">            List&lt;Complaint&gt; complaints = complaintService.getComplaintsByCourse(courseId);</span>
+            
+            // Teachers can only see complaints for their own courses
+<span class="nc bnc" id="L99" title="All 4 branches missed.">            if (!isAdmin &amp;&amp; !complaints.isEmpty()) {</span>
+<span class="nc" id="L100">                Long courseTeacherId = complaints.get(0).getTeacher().getId();</span>
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                if (!currentUserId.equals(courseTeacherId)) {</span>
+<span class="nc" id="L102">                    log.error(&quot;Teacher {} attempted to access complaints for course {} owned by teacher {}&quot;, </span>
+                             currentUserId, courseId, courseTeacherId);
+<span class="nc" id="L104">                    return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();</span>
+                }
+            }
+            
+<span class="nc" id="L108">            return ResponseEntity.ok(complaints);</span>
+<span class="nc" id="L109">        } catch (Exception e) {</span>
+<span class="nc" id="L110">            log.error(&quot;Error getting course complaints: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L111">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/all&quot;)
+    @PreAuthorize(&quot;hasRole('ADMIN')&quot;)
+    public ResponseEntity&lt;List&lt;Complaint&gt;&gt; getAllComplaints() {
+        try {
+<span class="nc" id="L119">            List&lt;Complaint&gt; complaints = complaintService.getAllComplaints();</span>
+<span class="nc" id="L120">            return ResponseEntity.ok(complaints);</span>
+<span class="nc" id="L121">        } catch (Exception e) {</span>
+<span class="nc" id="L122">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+
+    @PutMapping(&quot;/{complaintId}/respond&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Complaint&gt; respondToComplaint(
+            @PathVariable Long complaintId,
+            @RequestBody Map&lt;String, String&gt; request) {
+        try {
+<span class="nc" id="L132">            Long userId = getCurrentUserId();</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">            if (userId == null) {</span>
+<span class="nc" id="L134">                log.error(&quot;Unable to get current user ID for responding to complaint&quot;);</span>
+<span class="nc" id="L135">                return ResponseEntity.badRequest().build();</span>
+            }
+            
+<span class="nc" id="L138">            String response = request.get(&quot;response&quot;);</span>
+<span class="nc bnc" id="L139" title="All 4 branches missed.">            if (response == null || response.trim().isEmpty()) {</span>
+<span class="nc" id="L140">                log.error(&quot;Response text is empty&quot;);</span>
+<span class="nc" id="L141">                return ResponseEntity.badRequest().build();</span>
+            }
+            
+            // Check if user is admin - admins can respond to any complaint
+<span class="nc" id="L145">            boolean isAdmin = isCurrentUserAdmin();</span>
+            
+<span class="nc" id="L147">            Complaint complaint = complaintService.respondToComplaint(complaintId, response.trim(), userId, isAdmin);</span>
+<span class="nc" id="L148">            return ResponseEntity.ok(complaint);</span>
+<span class="nc" id="L149">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L150">            log.error(&quot;Error responding to complaint {}: {}&quot;, complaintId, e.getMessage());</span>
+<span class="nc" id="L151">            e.printStackTrace();</span>
+<span class="nc" id="L152">            return ResponseEntity.badRequest().body(null);</span>
+<span class="nc" id="L153">        } catch (Exception e) {</span>
+<span class="nc" id="L154">            log.error(&quot;Unexpected error responding to complaint {}: &quot;, complaintId, e);</span>
+<span class="nc" id="L155">            e.printStackTrace();</span>
+<span class="nc" id="L156">            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+
+    @PutMapping(&quot;/{complaintId}/status&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Complaint&gt; updateComplaintStatus(
+            @PathVariable Long complaintId,
+            @RequestBody Map&lt;String, String&gt; request) {
+        try {
+<span class="nc" id="L166">            Long userId = getCurrentUserId();</span>
+<span class="nc bnc" id="L167" title="All 2 branches missed.">            if (userId == null) {</span>
+<span class="nc" id="L168">                log.error(&quot;Unable to get current user ID for updating complaint status&quot;);</span>
+<span class="nc" id="L169">                return ResponseEntity.badRequest().build();</span>
+            }
+            
+<span class="nc" id="L172">            String statusStr = request.get(&quot;status&quot;);</span>
+<span class="nc bnc" id="L173" title="All 2 branches missed.">            if (statusStr == null) {</span>
+<span class="nc" id="L174">                log.error(&quot;Status is null&quot;);</span>
+<span class="nc" id="L175">                return ResponseEntity.badRequest().build();</span>
+            }
+            
+<span class="nc" id="L178">            Complaint.ComplaintStatus status = Complaint.ComplaintStatus.valueOf(statusStr);</span>
+<span class="nc" id="L179">            boolean isAdmin = isCurrentUserAdmin();</span>
+            
+<span class="nc" id="L181">            Complaint complaint = complaintService.updateComplaintStatus(complaintId, status, userId, isAdmin);</span>
+<span class="nc" id="L182">            return ResponseEntity.ok(complaint);</span>
+<span class="nc" id="L183">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L184">            log.error(&quot;Invalid status value: {}&quot;, request.get(&quot;status&quot;));</span>
+<span class="nc" id="L185">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L186">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L187">            log.error(&quot;Error updating complaint status: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L188">            e.printStackTrace();</span>
+<span class="nc" id="L189">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L190">        } catch (Exception e) {</span>
+<span class="nc" id="L191">            log.error(&quot;Unexpected error updating complaint status: &quot;, e);</span>
+<span class="nc" id="L192">            e.printStackTrace();</span>
+<span class="nc" id="L193">            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+
+    private Long getCurrentUserId() {
+        try {
+<span class="nc" id="L199">            Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L200" title="All 6 branches missed.">            if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+<span class="nc" id="L201">                String authName = auth.getName();</span>
+<span class="nc" id="L202">                log.debug(&quot;Authentication name: {}&quot;, authName);</span>
+                try {
+                    // Try to parse as Long first (if it's a user ID)
+<span class="nc" id="L205">                    return Long.parseLong(authName);</span>
+<span class="nc" id="L206">                } catch (NumberFormatException e) {</span>
+                    // If it's an email, find user by email
+<span class="nc" id="L208">                    User user = userRepository.findByEmail(authName).orElse(null);</span>
+<span class="nc bnc" id="L209" title="All 2 branches missed.">                    if (user != null) {</span>
+<span class="nc" id="L210">                        log.debug(&quot;Found user by email: {}&quot;, user.getId());</span>
+<span class="nc" id="L211">                        return user.getId();</span>
+                    } else {
+<span class="nc" id="L213">                        log.error(&quot;User not found for email: {}&quot;, authName);</span>
+                    }
+                }
+            }
+<span class="nc" id="L217">        } catch (Exception e) {</span>
+<span class="nc" id="L218">            log.error(&quot;Error getting current user ID: &quot;, e);</span>
+<span class="nc" id="L219">        }</span>
+<span class="nc" id="L220">        return null;</span>
+    }
+
+    @DeleteMapping(&quot;/{complaintId}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('TEACHER', 'ADMIN')&quot;)
+    public ResponseEntity&lt;Void&gt; deleteComplaint(@PathVariable Long complaintId) {
+        try {
+<span class="nc" id="L227">            Long userId = getCurrentUserId();</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">            if (userId == null) {</span>
+<span class="nc" id="L229">                log.error(&quot;Unable to get current user ID for deleting complaint&quot;);</span>
+<span class="nc" id="L230">                return ResponseEntity.badRequest().build();</span>
+            }
+            
+<span class="nc" id="L233">            boolean isAdmin = isCurrentUserAdmin();</span>
+<span class="nc" id="L234">            complaintService.deleteComplaint(complaintId, userId, isAdmin);</span>
+<span class="nc" id="L235">            return ResponseEntity.ok().build();</span>
+<span class="nc" id="L236">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L237">            log.error(&quot;Error deleting complaint {}: {}&quot;, complaintId, e.getMessage());</span>
+<span class="nc" id="L238">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L239">        } catch (Exception e) {</span>
+<span class="nc" id="L240">            log.error(&quot;Unexpected error deleting complaint {}: &quot;, complaintId, e);</span>
+<span class="nc" id="L241">            return ResponseEntity.status(org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+
+    private boolean isCurrentUserAdmin() {
+        try {
+<span class="nc" id="L247">            Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L248" title="All 4 branches missed.">            if (auth != null &amp;&amp; auth.getAuthorities() != null) {</span>
+<span class="nc" id="L249">                return auth.getAuthorities().stream()</span>
+<span class="nc" id="L250">                    .anyMatch(a -&gt; a.getAuthority().equals(&quot;ROLE_ADMIN&quot;));</span>
+            }
+<span class="nc" id="L252">        } catch (Exception e) {</span>
+<span class="nc" id="L253">            log.error(&quot;Error checking admin role: &quot;, e);</span>
+<span class="nc" id="L254">        }</span>
+<span class="nc" id="L255">        return false;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

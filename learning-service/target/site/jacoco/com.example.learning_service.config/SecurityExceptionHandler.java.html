@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.config</a> &gt; <span class="el_source">SecurityExceptionHandler.java</span></div><h1>SecurityExceptionHandler.java</h1><pre class="source lang-java linenums">package com.example.learning_service.config;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+
+<span class="nc" id="L14">@Slf4j</span>
+@Component
+<span class="nc" id="L16">public class SecurityExceptionHandler implements AuthenticationEntryPoint, AccessDeniedHandler {</span>
+
+    @Override
+    public void commence(HttpServletRequest request, HttpServletResponse response,
+                        AuthenticationException authException) throws IOException {
+<span class="nc" id="L21">        String path = request.getRequestURI();</span>
+<span class="nc" id="L22">        log.error(&quot;Authentication failed for {} {} - Error: {}&quot;, </span>
+<span class="nc" id="L23">                 request.getMethod(), path, authException.getMessage());</span>
+        
+        // Special logging for metrics endpoint
+<span class="nc bnc" id="L26" title="All 4 branches missed.">        if (path.equals(&quot;/metrics&quot;) || path.startsWith(&quot;/actuator&quot;)) {</span>
+<span class="nc" id="L27">            log.error(&quot;SECURITY ISSUE: Metrics endpoint {} blocked by authentication!&quot;, path);</span>
+        }
+        
+<span class="nc" id="L30">        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, &quot;Unauthorized&quot;);</span>
+<span class="nc" id="L31">    }</span>
+
+    @Override
+    public void handle(HttpServletRequest request, HttpServletResponse response,
+                      AccessDeniedException accessDeniedException) throws IOException {
+<span class="nc" id="L36">        String path = request.getRequestURI();</span>
+<span class="nc" id="L37">        String method = request.getMethod();</span>
+<span class="nc" id="L38">        String remoteAddr = request.getRemoteAddr();</span>
+<span class="nc" id="L39">        String userAgent = request.getHeader(&quot;User-Agent&quot;);</span>
+        
+<span class="nc" id="L41">        log.error(&quot;=== ACCESS DENIED ===&quot;);</span>
+<span class="nc" id="L42">        log.error(&quot;Method: {}, Path: {}&quot;, method, path);</span>
+<span class="nc" id="L43">        log.error(&quot;Remote Addr: {}&quot;, remoteAddr);</span>
+<span class="nc" id="L44">        log.error(&quot;User-Agent: {}&quot;, userAgent);</span>
+<span class="nc" id="L45">        log.error(&quot;Error: {}&quot;, accessDeniedException.getMessage());</span>
+<span class="nc" id="L46">        log.error(&quot;Stack trace:&quot;, accessDeniedException);</span>
+        
+        // Special logging for metrics endpoint
+<span class="nc bnc" id="L49" title="All 4 branches missed.">        if (path.equals(&quot;/metrics&quot;) || path.startsWith(&quot;/actuator&quot;)) {</span>
+<span class="nc" id="L50">            log.error(&quot;!!! CRITICAL SECURITY ISSUE !!!&quot;);</span>
+<span class="nc" id="L51">            log.error(&quot;Metrics endpoint {} blocked by access control!&quot;, path);</span>
+<span class="nc" id="L52">            log.error(&quot;This should NOT happen - MetricsSecurityConfig should handle this!&quot;);</span>
+<span class="nc" id="L53">            log.error(&quot;Check if MetricsSecurityConfig is properly loaded with @Order(1)&quot;);</span>
+        }
+        
+<span class="nc" id="L56">        response.sendError(HttpServletResponse.SC_FORBIDDEN, &quot;Access Denied&quot;);</span>
+<span class="nc" id="L57">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

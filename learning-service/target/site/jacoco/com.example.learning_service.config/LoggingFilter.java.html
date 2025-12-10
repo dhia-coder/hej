@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoggingFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.config</a> &gt; <span class="el_source">LoggingFilter.java</span></div><h1>LoggingFilter.java</h1><pre class="source lang-java linenums">package com.example.learning_service.config;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.ContentCachingRequestWrapper;
+import org.springframework.web.util.ContentCachingResponseWrapper;
+
+import java.io.IOException;
+
+<span class="nc" id="L15">@Slf4j</span>
+@Component
+<span class="nc" id="L17">public class LoggingFilter extends OncePerRequestFilter {</span>
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, 
+                                  FilterChain filterChain) throws ServletException, IOException {
+        
+<span class="nc" id="L23">        String path = request.getRequestURI();</span>
+<span class="nc" id="L24">        String method = request.getMethod();</span>
+        
+        // Still process metrics but log errors
+<span class="nc bnc" id="L27" title="All 4 branches missed.">        boolean isMetricsEndpoint = path.equals(&quot;/metrics&quot;) || path.startsWith(&quot;/actuator&quot;);</span>
+        
+<span class="nc bnc" id="L29" title="All 2 branches missed.">        if (isMetricsEndpoint) {</span>
+<span class="nc" id="L30">            log.info(&quot;LoggingFilter: Processing metrics request - {} {}&quot;, method, path);</span>
+        }
+        
+<span class="nc" id="L33">        ContentCachingRequestWrapper wrappedRequest = new ContentCachingRequestWrapper(request);</span>
+<span class="nc" id="L34">        ContentCachingResponseWrapper wrappedResponse = new ContentCachingResponseWrapper(response);</span>
+        
+        try {
+<span class="nc" id="L37">            filterChain.doFilter(wrappedRequest, wrappedResponse);</span>
+<span class="nc" id="L38">        } catch (Exception e) {</span>
+<span class="nc" id="L39">            log.error(&quot;LoggingFilter: Exception during filter chain for {} {}&quot;, method, path, e);</span>
+<span class="nc" id="L40">            throw e;</span>
+        } finally {
+<span class="nc" id="L42">            int status = wrappedResponse.getStatus();</span>
+            
+            // Log errors and metrics endpoint requests
+<span class="nc bnc" id="L45" title="All 2 branches missed.">            if (status &gt;= 400) {</span>
+<span class="nc" id="L46">                log.error(&quot;=== HTTP ERROR ===&quot;);</span>
+<span class="nc" id="L47">                log.error(&quot;Method: {}, Path: {}, Status: {}&quot;, method, path, status);</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">                if (isMetricsEndpoint) {</span>
+<span class="nc" id="L49">                    log.error(&quot;!!! METRICS ENDPOINT ERROR !!!&quot;);</span>
+<span class="nc" id="L50">                    log.error(&quot;{} returned status {} - This should NOT happen!&quot;, path, status);</span>
+<span class="nc" id="L51">                    log.error(&quot;Check WebSecurityCustomizer (ignoring /actuator/**) and MetricsSecurityConfig!&quot;);</span>
+                }
+<span class="nc bnc" id="L53" title="All 2 branches missed.">            } else if (status &gt;= 300) {</span>
+<span class="nc" id="L54">                log.warn(&quot;HTTP {} {} - Status: {} - Redirect&quot;, method, path, status);</span>
+<span class="nc bnc" id="L55" title="All 6 branches missed.">            } else if (isMetricsEndpoint &amp;&amp; status &gt;= 200 &amp;&amp; status &lt; 300) {</span>
+<span class="nc" id="L56">                log.info(&quot;✓ Metrics endpoint {} accessed successfully - Status: {}&quot;, path, status);</span>
+<span class="nc bnc" id="L57" title="All 4 branches missed.">            } else if (status &gt;= 200 &amp;&amp; status &lt; 300) {</span>
+<span class="nc" id="L58">                log.debug(&quot;HTTP {} {} - Status: {} - Success&quot;, method, path, status);</span>
+            }
+            
+<span class="nc" id="L61">            wrappedResponse.copyBodyToResponse();</span>
+        }
+<span class="nc" id="L63">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

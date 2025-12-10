@@ -1,0 +1,698 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuizService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">QuizService.java</span></div><h1>QuizService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.*;
+import com.example.learning_service.entity.*;
+import com.example.learning_service.repository.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.theokanning.openai.completion.chat.ChatCompletionRequest;
+import com.theokanning.openai.completion.chat.ChatMessage;
+import com.theokanning.openai.completion.chat.ChatMessageRole;
+import com.theokanning.openai.service.OpenAiService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+<span class="nc" id="L25">@Slf4j</span>
+public class QuizService {
+    
+    private final QuizRepository quizRepository;
+    private final QuizQuestionRepository quizQuestionRepository;
+    private final QuizAttemptRepository quizAttemptRepository;
+    private final CourseRepository courseRepository;
+    private final UserRepository userRepository;
+    private final ModuleRepository moduleRepository;
+    private final LessonRepository lessonRepository;
+    
+    @Value(&quot;${openai.api.key}&quot;)
+    private String openAIKey;
+    
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    
+    /**
+     * Génère un quiz avec OpenAI basé sur le contenu du cours
+     */
+    @Transactional
+    public QuizDto generateQuizWithAI(GenerateQuizRequest request) {
+<span class="nc" id="L46">        Course course = courseRepository.findById(request.getCourseId())</span>
+<span class="nc" id="L47">            .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+        // Récupérer le contenu du cours pour contexte
+<span class="nc" id="L50">        String courseContext = buildCourseContext(course);</span>
+        
+        // Générer les questions avec OpenAI
+<span class="nc" id="L53">        String aiResponse = generateQuestionsWithOpenAI(course, courseContext, request);</span>
+        
+        // Parser la réponse JSON d'OpenAI
+<span class="nc" id="L56">        Quiz quiz = parseAndCreateQuiz(aiResponse, course, request);</span>
+        
+<span class="nc" id="L58">        return convertToDto(quiz, true);</span>
+    }
+    
+    private String buildCourseContext(Course course) {
+<span class="nc" id="L62">        StringBuilder context = new StringBuilder();</span>
+<span class="nc" id="L63">        context.append(&quot;Cours: &quot;).append(course.getTitle()).append(&quot;\n&quot;);</span>
+<span class="nc" id="L64">        context.append(&quot;Description: &quot;).append(course.getDescription()).append(&quot;\n&quot;);</span>
+<span class="nc" id="L65">        context.append(&quot;Niveau: &quot;).append(course.getLevel()).append(&quot;\n&quot;);</span>
+<span class="nc" id="L66">        context.append(&quot;Catégorie: &quot;).append(course.getCategory()).append(&quot;\n\n&quot;);</span>
+        
+        // Ajouter les modules et leçons
+<span class="nc" id="L69">        List&lt;com.example.learning_service.entity.Module&gt; modules = moduleRepository.findByCourseIdOrderByOrderIndex(course.getId());</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">        for (com.example.learning_service.entity.Module module : modules) {</span>
+<span class="nc" id="L71">            context.append(&quot;Module: &quot;).append(module.getTitle()).append(&quot;\n&quot;);</span>
+<span class="nc" id="L72">            context.append(&quot;Description: &quot;).append(module.getDescription()).append(&quot;\n&quot;);</span>
+            
+<span class="nc" id="L74">            List&lt;Lesson&gt; lessons = lessonRepository.findByModuleIdOrderByOrderIndex(module.getId());</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">            for (Lesson lesson : lessons) {</span>
+<span class="nc" id="L76">                context.append(&quot;  - Leçon: &quot;).append(lesson.getTitle()).append(&quot;\n&quot;);</span>
+<span class="nc" id="L77">            }</span>
+<span class="nc" id="L78">            context.append(&quot;\n&quot;);</span>
+<span class="nc" id="L79">        }</span>
+        
+<span class="nc" id="L81">        return context.toString();</span>
+    }
+    
+    private String generateQuestionsWithOpenAI(Course course, String courseContext, GenerateQuizRequest request) {
+        try {
+<span class="nc" id="L86">            OpenAiService service = new OpenAiService(openAIKey, Duration.ofSeconds(60));</span>
+            
+<span class="nc" id="L88">            String systemPrompt = &quot;&quot;&quot;</span>
+                Tu es un expert en création de quiz éducatifs. Tu dois générer des questions de quiz de haute qualité
+                basées sur le contenu d'un cours fourni.
+                
+                IMPORTANT: Tu dois OBLIGATOIREMENT répondre avec un JSON valide dans ce format exact:
+                {
+                  &quot;title&quot;: &quot;Titre du quiz&quot;,
+                  &quot;description&quot;: &quot;Description du quiz&quot;,
+                  &quot;questions&quot;: [
+                    {
+                      &quot;question&quot;: &quot;Question posée&quot;,
+                      &quot;type&quot;: &quot;MULTIPLE_CHOICE&quot;,
+                      &quot;options&quot;: [&quot;Option A&quot;, &quot;Option B&quot;, &quot;Option C&quot;, &quot;Option D&quot;],
+                      &quot;correctAnswer&quot;: &quot;Option correcte&quot;,
+                      &quot;explanation&quot;: &quot;Explication de la réponse&quot;,
+                      &quot;points&quot;: 1
+                    }
+                  ]
+                }
+                
+                Types de questions disponibles: MULTIPLE_CHOICE, TRUE_FALSE, SHORT_ANSWER
+                
+                Pour TRUE_FALSE, options doit être: [&quot;Vrai&quot;, &quot;Faux&quot;]
+                Pour SHORT_ANSWER, options doit être un tableau vide: []
+                
+                Règles:
+                - Crée des questions pertinentes et variées
+                - Les questions doivent couvrir différents aspects du cours
+                - Les explications doivent être claires et éducatives
+                - Pour les choix multiples, 4 options dont 1 seule correcte
+                - Varie les types de questions
+                - Adapte la difficulté au niveau demandé
+                
+                Réponds UNIQUEMENT avec le JSON, sans texte avant ou après.
+                &quot;&quot;&quot;;
+            
+<span class="nc" id="L124">            String userPrompt = String.format(&quot;&quot;&quot;</span>
+                Génère un quiz de %d questions pour le cours suivant:
+                
+                %s
+                
+                Difficulté: %s
+                %s
+                
+                Génère le JSON maintenant:
+                &quot;&quot;&quot;,
+<span class="nc" id="L134">                request.getNumberOfQuestions(),</span>
+                courseContext,
+<span class="nc" id="L136">                request.getDifficulty(),</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">                request.getFocusTopics() != null ? &quot;Focus sur: &quot; + request.getFocusTopics() : &quot;&quot;</span>
+            );
+            
+<span class="nc" id="L140">            List&lt;ChatMessage&gt; messages = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L141">            messages.add(new ChatMessage(ChatMessageRole.SYSTEM.value(), systemPrompt));</span>
+<span class="nc" id="L142">            messages.add(new ChatMessage(ChatMessageRole.USER.value(), userPrompt));</span>
+            
+<span class="nc" id="L144">            ChatCompletionRequest completionRequest = ChatCompletionRequest.builder()</span>
+<span class="nc" id="L145">                .model(&quot;gpt-4o-mini&quot;)</span>
+<span class="nc" id="L146">                .messages(messages)</span>
+<span class="nc" id="L147">                .temperature(0.7)</span>
+<span class="nc" id="L148">                .maxTokens(3000)</span>
+<span class="nc" id="L149">                .build();</span>
+            
+<span class="nc" id="L151">            String response = service.createChatCompletion(completionRequest)</span>
+<span class="nc" id="L152">                .getChoices()</span>
+<span class="nc" id="L153">                .get(0)</span>
+<span class="nc" id="L154">                .getMessage()</span>
+<span class="nc" id="L155">                .getContent();</span>
+            
+<span class="nc" id="L157">            log.info(&quot;OpenAI Response: {}&quot;, response);</span>
+<span class="nc" id="L158">            return response;</span>
+            
+<span class="nc" id="L160">        } catch (Exception e) {</span>
+<span class="nc" id="L161">            log.error(&quot;Erreur lors de la génération du quiz avec OpenAI&quot;, e);</span>
+<span class="nc" id="L162">            throw new RuntimeException(&quot;Erreur lors de la génération du quiz: &quot; + e.getMessage());</span>
+        }
+    }
+    
+    @Transactional
+    private Quiz parseAndCreateQuiz(String aiResponse, Course course, GenerateQuizRequest request) {
+        try {
+            // Nettoyer la réponse (enlever les balises markdown si présentes)
+<span class="nc" id="L170">            String cleanedResponse = aiResponse.trim();</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">            if (cleanedResponse.startsWith(&quot;```json&quot;)) {</span>
+<span class="nc" id="L172">                cleanedResponse = cleanedResponse.substring(7);</span>
+            }
+<span class="nc bnc" id="L174" title="All 2 branches missed.">            if (cleanedResponse.startsWith(&quot;```&quot;)) {</span>
+<span class="nc" id="L175">                cleanedResponse = cleanedResponse.substring(3);</span>
+            }
+<span class="nc bnc" id="L177" title="All 2 branches missed.">            if (cleanedResponse.endsWith(&quot;```&quot;)) {</span>
+<span class="nc" id="L178">                cleanedResponse = cleanedResponse.substring(0, cleanedResponse.length() - 3);</span>
+            }
+<span class="nc" id="L180">            cleanedResponse = cleanedResponse.trim();</span>
+            
+<span class="nc" id="L182">            JsonNode root = objectMapper.readTree(cleanedResponse);</span>
+            
+            // Créer le quiz
+<span class="nc" id="L185">            Quiz quiz = new Quiz();</span>
+<span class="nc" id="L186">            quiz.setCourseId(course.getId());</span>
+<span class="nc" id="L187">            quiz.setTitle(root.get(&quot;title&quot;).asText());</span>
+<span class="nc" id="L188">            quiz.setDescription(root.get(&quot;description&quot;).asText());</span>
+<span class="nc" id="L189">            quiz.setStatus(Quiz.QuizStatus.PENDING_APPROVAL);</span>
+<span class="nc" id="L190">            quiz.setPassingScore(70);</span>
+<span class="nc" id="L191">            quiz.setGeneratedByAI(true);</span>
+<span class="nc" id="L192">            quiz.setCreatedAt(LocalDateTime.now());</span>
+            
+<span class="nc" id="L194">            Quiz savedQuiz = quizRepository.save(quiz);</span>
+            
+            // Créer les questions
+<span class="nc" id="L197">            JsonNode questionsNode = root.get(&quot;questions&quot;);</span>
+<span class="nc" id="L198">            int order = 0;</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">            for (JsonNode questionNode : questionsNode) {</span>
+<span class="nc" id="L200">                QuizQuestion question = new QuizQuestion();</span>
+<span class="nc" id="L201">                question.setQuizId(savedQuiz.getId());</span>
+<span class="nc" id="L202">                question.setQuestion(questionNode.get(&quot;question&quot;).asText());</span>
+<span class="nc" id="L203">                question.setType(QuizQuestion.QuestionType.valueOf(questionNode.get(&quot;type&quot;).asText()));</span>
+                
+                // Options
+<span class="nc" id="L206">                List&lt;String&gt; options = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L207" title="All 2 branches missed.">                if (questionNode.has(&quot;options&quot;)) {</span>
+<span class="nc" id="L208">                    JsonNode optionsNode = questionNode.get(&quot;options&quot;);</span>
+<span class="nc bnc" id="L209" title="All 2 branches missed.">                    for (JsonNode option : optionsNode) {</span>
+<span class="nc" id="L210">                        options.add(option.asText());</span>
+<span class="nc" id="L211">                    }</span>
+                }
+<span class="nc" id="L213">                question.setOptions(options);</span>
+                
+<span class="nc" id="L215">                question.setCorrectAnswer(questionNode.get(&quot;correctAnswer&quot;).asText());</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">                question.setExplanation(questionNode.has(&quot;explanation&quot;) ? </span>
+<span class="nc" id="L217">                    questionNode.get(&quot;explanation&quot;).asText() : &quot;&quot;);</span>
+<span class="nc bnc" id="L218" title="All 2 branches missed.">                question.setPoints(questionNode.has(&quot;points&quot;) ? </span>
+<span class="nc" id="L219">                    questionNode.get(&quot;points&quot;).asInt() : 1);</span>
+<span class="nc" id="L220">                question.setQuestionOrder(order++);</span>
+                
+<span class="nc" id="L222">                quizQuestionRepository.save(question);</span>
+<span class="nc" id="L223">            }</span>
+            
+<span class="nc" id="L225">            return savedQuiz;</span>
+            
+<span class="nc" id="L227">        } catch (Exception e) {</span>
+<span class="nc" id="L228">            log.error(&quot;Erreur lors du parsing de la réponse OpenAI&quot;, e);</span>
+<span class="nc" id="L229">            throw new RuntimeException(&quot;Erreur lors du parsing du quiz: &quot; + e.getMessage());</span>
+        }
+    }
+    
+    /**
+     * Approuver un quiz (enseignant ou admin)
+     */
+    @Transactional
+    public QuizDto approveQuiz(Long quizId, Long approvedBy) {
+<span class="nc" id="L238">        Quiz quiz = quizRepository.findById(quizId)</span>
+<span class="nc" id="L239">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+        
+        // Vérifier que l'utilisateur a le droit d'approuver
+<span class="nc" id="L242">        User approver = userRepository.findById(approvedBy)</span>
+<span class="nc" id="L243">            .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+        
+<span class="nc" id="L245">        Course course = courseRepository.findById(quiz.getCourseId())</span>
+<span class="nc" id="L246">            .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+        // Vérifier que c'est l'enseignant du cours ou un admin
+<span class="nc" id="L249">        boolean isAdmin = approver.getRoles().stream()</span>
+<span class="nc" id="L250">            .anyMatch(role -&gt; role.getName().equals(Role.RoleName.ADMIN));</span>
+<span class="nc" id="L251">        boolean isTeacher = course.getTeacher().getId().equals(approvedBy);</span>
+        
+<span class="nc bnc" id="L253" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !isTeacher) {</span>
+<span class="nc" id="L254">            throw new RuntimeException(&quot;Vous n'avez pas le droit d'approuver ce quiz&quot;);</span>
+        }
+        
+<span class="nc" id="L257">        quiz.setStatus(Quiz.QuizStatus.APPROVED);</span>
+<span class="nc" id="L258">        quiz.setApprovedBy(approvedBy);</span>
+<span class="nc" id="L259">        quiz.setApprovedAt(LocalDateTime.now());</span>
+        
+<span class="nc" id="L261">        Quiz savedQuiz = quizRepository.save(quiz);</span>
+<span class="nc" id="L262">        return convertToDto(savedQuiz, true);</span>
+    }
+    
+    /**
+     * Rejeter un quiz
+     */
+    @Transactional
+    public void rejectQuiz(Long quizId, Long rejectedBy) {
+<span class="nc" id="L270">        Quiz quiz = quizRepository.findById(quizId)</span>
+<span class="nc" id="L271">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+        
+        // Vérifications similaires à approveQuiz
+<span class="nc" id="L274">        User rejector = userRepository.findById(rejectedBy)</span>
+<span class="nc" id="L275">            .orElseThrow(() -&gt; new RuntimeException(&quot;User not found&quot;));</span>
+        
+<span class="nc" id="L277">        Course course = courseRepository.findById(quiz.getCourseId())</span>
+<span class="nc" id="L278">            .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L280">        boolean isAdmin = rejector.getRoles().stream()</span>
+<span class="nc" id="L281">            .anyMatch(role -&gt; role.getName().equals(Role.RoleName.ADMIN));</span>
+<span class="nc" id="L282">        boolean isTeacher = course.getTeacher().getId().equals(rejectedBy);</span>
+        
+<span class="nc bnc" id="L284" title="All 4 branches missed.">        if (!isAdmin &amp;&amp; !isTeacher) {</span>
+<span class="nc" id="L285">            throw new RuntimeException(&quot;Vous n'avez pas le droit de rejeter ce quiz&quot;);</span>
+        }
+        
+<span class="nc" id="L288">        quiz.setStatus(Quiz.QuizStatus.REJECTED);</span>
+<span class="nc" id="L289">        quizRepository.save(quiz);</span>
+<span class="nc" id="L290">    }</span>
+    
+    /**
+     * Commencer une tentative de quiz
+     */
+    @Transactional
+    public QuizAttemptDto startQuizAttempt(Long quizId, Long userId) {
+<span class="nc" id="L297">        Quiz quiz = quizRepository.findById(quizId)</span>
+<span class="nc" id="L298">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+        
+<span class="nc bnc" id="L300" title="All 2 branches missed.">        if (!quiz.getStatus().equals(Quiz.QuizStatus.APPROVED)) {</span>
+<span class="nc" id="L301">            throw new RuntimeException(&quot;Ce quiz n'est pas encore approuvé&quot;);</span>
+        }
+        
+        // Vérifier que l'utilisateur est inscrit au cours
+<span class="nc" id="L305">        Course course = courseRepository.findById(quiz.getCourseId())</span>
+<span class="nc" id="L306">            .orElseThrow(() -&gt; new RuntimeException(&quot;Course not found&quot;));</span>
+        
+<span class="nc" id="L308">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="nc" id="L309">        LocalDateTime expiresAt = now.plusMinutes(quiz.getDurationMinutes());</span>
+        
+<span class="nc" id="L311">        QuizAttempt attempt = new QuizAttempt();</span>
+<span class="nc" id="L312">        attempt.setQuizId(quizId);</span>
+<span class="nc" id="L313">        attempt.setUserId(userId);</span>
+<span class="nc" id="L314">        attempt.setCourseId(quiz.getCourseId());</span>
+<span class="nc" id="L315">        attempt.setStartedAt(now);</span>
+<span class="nc" id="L316">        attempt.setExpiresAt(expiresAt);</span>
+<span class="nc" id="L317">        attempt.setIsExpired(false);</span>
+<span class="nc" id="L318">        attempt.setIsCompleted(false);</span>
+        
+<span class="nc" id="L320">        QuizAttempt savedAttempt = quizAttemptRepository.save(attempt);</span>
+<span class="nc" id="L321">        return convertAttemptToDto(savedAttempt, false);</span>
+    }
+    
+    /**
+     * Soumettre les réponses et calculer le score
+     */
+    @Transactional
+    public QuizAttemptDto submitQuizAttempt(SubmitQuizRequest request) {
+<span class="nc" id="L329">        QuizAttempt attempt = quizAttemptRepository.findById(request.getAttemptId())</span>
+<span class="nc" id="L330">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz attempt not found&quot;));</span>
+        
+<span class="nc bnc" id="L332" title="All 2 branches missed.">        if (attempt.getIsCompleted()) {</span>
+<span class="nc" id="L333">            throw new RuntimeException(&quot;Ce quiz a déjà été soumis&quot;);</span>
+        }
+        
+        // Vérifier si le temps est écoulé
+<span class="nc" id="L337">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="nc bnc" id="L338" title="All 2 branches missed.">        if (now.isAfter(attempt.getExpiresAt())) {</span>
+<span class="nc" id="L339">            attempt.setIsExpired(true);</span>
+<span class="nc" id="L340">            attempt.setIsCompleted(true);</span>
+<span class="nc" id="L341">            attempt.setCompletedAt(now);</span>
+<span class="nc" id="L342">            attempt.setPassed(false);</span>
+<span class="nc" id="L343">            attempt.setScore(0);</span>
+<span class="nc" id="L344">            quizAttemptRepository.save(attempt);</span>
+<span class="nc" id="L345">            throw new RuntimeException(&quot;Le temps alloué pour ce quiz est écoulé. Vous devez recommencer.&quot;);</span>
+        }
+        
+<span class="nc" id="L348">        Quiz quiz = quizRepository.findById(attempt.getQuizId())</span>
+<span class="nc" id="L349">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+        
+<span class="nc" id="L351">        List&lt;QuizQuestion&gt; questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(quiz.getId());</span>
+        
+        // Calculer le score
+<span class="nc" id="L354">        int totalPoints = questions.stream().mapToInt(QuizQuestion::getPoints).sum();</span>
+<span class="nc" id="L355">        int earnedPoints = 0;</span>
+        
+<span class="nc" id="L357">        List&lt;QuestionResultDto&gt; results = new ArrayList&lt;&gt;();</span>
+        
+<span class="nc bnc" id="L359" title="All 2 branches missed.">        for (QuizQuestion question : questions) {</span>
+<span class="nc" id="L360">            String studentAnswer = request.getAnswers().get(question.getId());</span>
+<span class="nc" id="L361">            boolean isCorrect = checkAnswer(question, studentAnswer);</span>
+            
+<span class="nc" id="L363">            QuestionResultDto result = new QuestionResultDto();</span>
+<span class="nc" id="L364">            result.setQuestionId(question.getId());</span>
+<span class="nc" id="L365">            result.setQuestion(question.getQuestion());</span>
+<span class="nc" id="L366">            result.setStudentAnswer(studentAnswer);</span>
+<span class="nc" id="L367">            result.setCorrectAnswer(question.getCorrectAnswer());</span>
+<span class="nc" id="L368">            result.setIsCorrect(isCorrect);</span>
+<span class="nc" id="L369">            result.setPoints(question.getPoints());</span>
+<span class="nc bnc" id="L370" title="All 2 branches missed.">            result.setEarnedPoints(isCorrect ? question.getPoints() : 0);</span>
+<span class="nc" id="L371">            result.setExplanation(question.getExplanation());</span>
+            
+<span class="nc" id="L373">            results.add(result);</span>
+            
+<span class="nc bnc" id="L375" title="All 2 branches missed.">            if (isCorrect) {</span>
+<span class="nc" id="L376">                earnedPoints += question.getPoints();</span>
+            }
+<span class="nc" id="L378">        }</span>
+        
+        // Calculer le score sur 100
+<span class="nc" id="L381">        int score = (int) Math.round((double) earnedPoints / totalPoints * 100);</span>
+<span class="nc bnc" id="L382" title="All 2 branches missed.">        boolean passed = score &gt;= quiz.getPassingScore();</span>
+        
+        // Mettre à jour la tentative
+<span class="nc" id="L385">        attempt.setAnswers(request.getAnswers());</span>
+<span class="nc" id="L386">        attempt.setCompletedAt(LocalDateTime.now());</span>
+<span class="nc" id="L387">        attempt.setTotalPoints(totalPoints);</span>
+<span class="nc" id="L388">        attempt.setEarnedPoints(earnedPoints);</span>
+<span class="nc" id="L389">        attempt.setScore(score);</span>
+<span class="nc" id="L390">        attempt.setPassed(passed);</span>
+<span class="nc" id="L391">        attempt.setIsCompleted(true);</span>
+        
+<span class="nc" id="L393">        QuizAttempt savedAttempt = quizAttemptRepository.save(attempt);</span>
+        
+<span class="nc" id="L395">        QuizAttemptDto dto = convertAttemptToDto(savedAttempt, true);</span>
+<span class="nc" id="L396">        dto.setQuestionResults(results);</span>
+        
+<span class="nc" id="L398">        return dto;</span>
+    }
+    
+    private boolean checkAnswer(QuizQuestion question, String studentAnswer) {
+<span class="nc bnc" id="L402" title="All 4 branches missed.">        if (studentAnswer == null || studentAnswer.trim().isEmpty()) {</span>
+<span class="nc" id="L403">            return false;</span>
+        }
+        
+<span class="nc" id="L406">        String correctAnswer = question.getCorrectAnswer().trim();</span>
+<span class="nc" id="L407">        studentAnswer = studentAnswer.trim();</span>
+        
+        // Pour les questions à choix multiples et vrai/faux, comparaison exacte
+<span class="nc bnc" id="L410" title="All 2 branches missed.">        if (question.getType() == QuizQuestion.QuestionType.MULTIPLE_CHOICE ||</span>
+<span class="nc bnc" id="L411" title="All 2 branches missed.">            question.getType() == QuizQuestion.QuestionType.TRUE_FALSE) {</span>
+<span class="nc" id="L412">            return correctAnswer.equalsIgnoreCase(studentAnswer);</span>
+        }
+        
+        // Pour les réponses courtes, comparaison plus flexible
+<span class="nc bnc" id="L416" title="All 2 branches missed.">        if (question.getType() == QuizQuestion.QuestionType.SHORT_ANSWER) {</span>
+<span class="nc bnc" id="L417" title="All 2 branches missed.">            return correctAnswer.equalsIgnoreCase(studentAnswer) ||</span>
+<span class="nc bnc" id="L418" title="All 2 branches missed.">                   studentAnswer.toLowerCase().contains(correctAnswer.toLowerCase());</span>
+        }
+        
+<span class="nc" id="L421">        return false;</span>
+    }
+    
+    /**
+     * Obtenir tous les quiz d'un cours
+     */
+    public List&lt;QuizDto&gt; getCourseQuizzes(Long courseId, boolean includeQuestions) {
+<span class="nc" id="L428">        List&lt;Quiz&gt; quizzes = quizRepository.findByCourseId(courseId);</span>
+<span class="nc" id="L429">        return quizzes.stream()</span>
+<span class="nc" id="L430">            .map(quiz -&gt; convertToDto(quiz, includeQuestions))</span>
+<span class="nc" id="L431">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Obtenir les quiz approuvés d'un cours
+     */
+    public List&lt;QuizDto&gt; getApprovedCourseQuizzes(Long courseId) {
+<span class="nc" id="L438">        List&lt;Quiz&gt; quizzes = quizRepository.findByCourseIdAndStatus(courseId, Quiz.QuizStatus.APPROVED);</span>
+<span class="nc" id="L439">        return quizzes.stream()</span>
+<span class="nc" id="L440">            .map(quiz -&gt; convertToDto(quiz, false))</span>
+<span class="nc" id="L441">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Obtenir toutes les tentatives de quiz d'un utilisateur
+     */
+    public List&lt;QuizAttemptDto&gt; getUserAllAttempts(Long userId) {
+<span class="nc" id="L448">        List&lt;QuizAttempt&gt; attempts = quizAttemptRepository.findByUserId(userId);</span>
+<span class="nc" id="L449">        return attempts.stream()</span>
+<span class="nc" id="L450">            .map(attempt -&gt; convertAttemptToDto(attempt, true))</span>
+<span class="nc" id="L451">            .sorted((a, b) -&gt; b.getCompletedAt().compareTo(a.getCompletedAt()))</span>
+<span class="nc" id="L452">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Obtenir les tentatives d'un utilisateur pour un cours
+     */
+    public List&lt;QuizAttemptDto&gt; getUserCourseAttempts(Long userId, Long courseId) {
+<span class="nc" id="L459">        List&lt;QuizAttempt&gt; attempts = quizAttemptRepository.findByUserIdAndCourseId(userId, courseId);</span>
+<span class="nc" id="L460">        return attempts.stream()</span>
+<span class="nc" id="L461">            .map(attempt -&gt; convertAttemptToDto(attempt, true))</span>
+<span class="nc" id="L462">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Vérifier si l'utilisateur a réussi le quiz du cours
+     */
+    public boolean hasPassedCourseQuiz(Long userId, Long courseId) {
+<span class="nc" id="L469">        return quizAttemptRepository.hasPassedQuiz(userId, courseId);</span>
+    }
+    
+    /**
+     * Obtenir les résultats détaillés d'une tentative de quiz
+     */
+    public QuizAttemptDto getAttemptResults(Long attemptId) {
+<span class="nc" id="L476">        QuizAttempt attempt = quizAttemptRepository.findById(attemptId)</span>
+<span class="nc" id="L477">            .orElseThrow(() -&gt; new RuntimeException(&quot;Tentative de quiz introuvable&quot;));</span>
+        
+<span class="nc bnc" id="L479" title="All 2 branches missed.">        if (!attempt.getIsCompleted()) {</span>
+<span class="nc" id="L480">            throw new RuntimeException(&quot;Cette tentative n'est pas encore complétée&quot;);</span>
+        }
+        
+        // Récupérer les questions du quiz
+<span class="nc" id="L484">        List&lt;QuizQuestion&gt; questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(attempt.getQuiz().getId());</span>
+        
+        // Reconstruire les résultats des questions
+<span class="nc" id="L487">        List&lt;QuestionResultDto&gt; results = new ArrayList&lt;&gt;();</span>
+        
+<span class="nc bnc" id="L489" title="All 2 branches missed.">        for (QuizQuestion question : questions) {</span>
+<span class="nc" id="L490">            String studentAnswer = attempt.getAnswers().get(question.getId());</span>
+<span class="nc" id="L491">            boolean isCorrect = checkAnswer(question, studentAnswer);</span>
+            
+<span class="nc" id="L493">            QuestionResultDto result = new QuestionResultDto();</span>
+<span class="nc" id="L494">            result.setQuestionId(question.getId());</span>
+<span class="nc" id="L495">            result.setQuestion(question.getQuestion());</span>
+<span class="nc" id="L496">            result.setStudentAnswer(studentAnswer);</span>
+<span class="nc" id="L497">            result.setCorrectAnswer(question.getCorrectAnswer());</span>
+<span class="nc" id="L498">            result.setIsCorrect(isCorrect);</span>
+<span class="nc" id="L499">            result.setPoints(question.getPoints());</span>
+<span class="nc bnc" id="L500" title="All 2 branches missed.">            result.setEarnedPoints(isCorrect ? question.getPoints() : 0);</span>
+<span class="nc" id="L501">            result.setExplanation(question.getExplanation());</span>
+            
+<span class="nc" id="L503">            results.add(result);</span>
+<span class="nc" id="L504">        }</span>
+        
+<span class="nc" id="L506">        QuizAttemptDto dto = convertAttemptToDto(attempt, true);</span>
+<span class="nc" id="L507">        dto.setQuestionResults(results);</span>
+        
+<span class="nc" id="L509">        return dto;</span>
+    }
+    
+    /**
+     * Obtenir la dernière tentative réussie d'un utilisateur pour un cours
+     */
+    public QuizAttemptDto getLastPassedAttempt(Long userId, Long courseId) {
+<span class="nc" id="L516">        List&lt;QuizAttempt&gt; attempts = quizAttemptRepository.findByUserIdAndCourseIdOrderByCompletedAtDesc(userId, courseId);</span>
+        
+<span class="nc" id="L518">        QuizAttempt lastPassed = attempts.stream()</span>
+<span class="nc bnc" id="L519" title="All 4 branches missed.">            .filter(a -&gt; a.getIsCompleted() &amp;&amp; a.getPassed())</span>
+<span class="nc" id="L520">            .findFirst()</span>
+<span class="nc" id="L521">            .orElse(null);</span>
+        
+<span class="nc bnc" id="L523" title="All 2 branches missed.">        if (lastPassed == null) {</span>
+<span class="nc" id="L524">            return null;</span>
+        }
+        
+<span class="nc" id="L527">        return convertAttemptToDto(lastPassed, false);</span>
+    }
+    
+    /**
+     * Obtenir un quiz avec ses questions (pour les enseignants)
+     */
+    public QuizDto getQuizById(Long quizId, boolean includeAnswers) {
+<span class="nc" id="L534">        Quiz quiz = quizRepository.findById(quizId)</span>
+<span class="nc" id="L535">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+<span class="nc" id="L536">        return convertToDto(quiz, includeAnswers);</span>
+    }
+    
+    /**
+     * Obtenir un quiz pour un étudiant (sans les réponses correctes)
+     */
+    public QuizDto getQuizForStudent(Long quizId) {
+<span class="nc" id="L543">        Quiz quiz = quizRepository.findById(quizId)</span>
+<span class="nc" id="L544">            .orElseThrow(() -&gt; new RuntimeException(&quot;Quiz not found&quot;));</span>
+        
+<span class="nc bnc" id="L546" title="All 2 branches missed.">        if (!quiz.getStatus().equals(Quiz.QuizStatus.APPROVED)) {</span>
+<span class="nc" id="L547">            throw new RuntimeException(&quot;Ce quiz n'est pas disponible&quot;);</span>
+        }
+        
+        // IMPORTANT: inclure les questions (true) pour que l'étudiant puisse voir le quiz
+<span class="nc" id="L551">        QuizDto dto = convertToDto(quiz, true);</span>
+        
+        // Retirer les réponses correctes pour les étudiants
+<span class="nc bnc" id="L554" title="All 2 branches missed.">        if (dto.getQuestions() != null) {</span>
+<span class="nc" id="L555">            dto.getQuestions().forEach(q -&gt; {</span>
+<span class="nc" id="L556">                q.setCorrectAnswer(null);</span>
+<span class="nc" id="L557">                q.setExplanation(null);</span>
+<span class="nc" id="L558">            });</span>
+        }
+        
+<span class="nc" id="L561">        return dto;</span>
+    }
+    
+    /**
+     * Obtenir tous les résultats de quiz pour un cours (Admin/Enseignant)
+     */
+    public List&lt;QuizAttemptDto&gt; getAllCourseQuizResults(Long courseId) {
+<span class="nc" id="L568">        List&lt;QuizAttempt&gt; attempts = quizAttemptRepository.findByCourseIdOrderByCompletedAtDesc(courseId);</span>
+<span class="nc" id="L569">        return attempts.stream()</span>
+<span class="nc" id="L570">            .map(attempt -&gt; convertAttemptToDto(attempt, true))</span>
+<span class="nc" id="L571">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Obtenir tous les résultats d'un quiz spécifique (Admin/Enseignant)
+     */
+    public List&lt;QuizAttemptDto&gt; getAllQuizResults(Long quizId) {
+<span class="nc" id="L578">        List&lt;QuizAttempt&gt; attempts = quizAttemptRepository.findByQuizIdOrderByCompletedAtDesc(quizId);</span>
+<span class="nc" id="L579">        return attempts.stream()</span>
+<span class="nc" id="L580">            .map(attempt -&gt; convertAttemptToDto(attempt, true))</span>
+<span class="nc" id="L581">            .collect(Collectors.toList());</span>
+    }
+    
+    /**
+     * Vérifier si un cours a un quiz approuvé
+     */
+    public boolean courseHasApprovedQuiz(Long courseId) {
+<span class="nc" id="L588">        return quizRepository.existsByCourseIdAndStatus(courseId, Quiz.QuizStatus.APPROVED);</span>
+    }
+    
+    /**
+     * Obtenir le quiz approuvé d'un cours
+     */
+    public Optional&lt;QuizDto&gt; getApprovedQuizForCourse(Long courseId) {
+<span class="nc" id="L595">        return quizRepository.findFirstByCourseIdAndStatus(courseId, Quiz.QuizStatus.APPROVED)</span>
+<span class="nc" id="L596">            .map(quiz -&gt; convertToDto(quiz, false));</span>
+    }
+    
+    private QuizDto convertToDto(Quiz quiz, boolean includeQuestions) {
+<span class="nc" id="L600">        QuizDto dto = new QuizDto();</span>
+<span class="nc" id="L601">        dto.setId(quiz.getId());</span>
+<span class="nc" id="L602">        dto.setCourseId(quiz.getCourseId());</span>
+        
+<span class="nc bnc" id="L604" title="All 2 branches missed.">        if (quiz.getCourse() != null) {</span>
+<span class="nc" id="L605">            dto.setCourseTitle(quiz.getCourse().getTitle());</span>
+        }
+        
+<span class="nc" id="L608">        dto.setTitle(quiz.getTitle());</span>
+<span class="nc" id="L609">        dto.setDescription(quiz.getDescription());</span>
+<span class="nc" id="L610">        dto.setStatus(quiz.getStatus());</span>
+<span class="nc" id="L611">        dto.setPassingScore(quiz.getPassingScore());</span>
+<span class="nc" id="L612">        dto.setDurationMinutes(quiz.getDurationMinutes());</span>
+<span class="nc" id="L613">        dto.setCreatedAt(quiz.getCreatedAt());</span>
+<span class="nc" id="L614">        dto.setApprovedAt(quiz.getApprovedAt());</span>
+<span class="nc" id="L615">        dto.setApprovedBy(quiz.getApprovedBy());</span>
+<span class="nc" id="L616">        dto.setGeneratedByAI(quiz.getGeneratedByAI());</span>
+        
+<span class="nc bnc" id="L618" title="All 2 branches missed.">        if (quiz.getApprovedBy() != null) {</span>
+<span class="nc" id="L619">            userRepository.findById(quiz.getApprovedBy()).ifPresent(user -&gt; </span>
+<span class="nc" id="L620">                dto.setApprovedByName(user.getFirstName() + &quot; &quot; + user.getLastName())</span>
+            );
+        }
+        
+<span class="nc bnc" id="L624" title="All 2 branches missed.">        if (includeQuestions) {</span>
+<span class="nc" id="L625">            List&lt;QuizQuestion&gt; questions = quizQuestionRepository.findByQuizIdOrderByQuestionOrderAsc(quiz.getId());</span>
+<span class="nc" id="L626">            dto.setQuestions(questions.stream()</span>
+<span class="nc" id="L627">                .map(this::convertQuestionToDto)</span>
+<span class="nc" id="L628">                .collect(Collectors.toList()));</span>
+<span class="nc" id="L629">            dto.setTotalQuestions(questions.size());</span>
+<span class="nc" id="L630">            dto.setTotalPoints(questions.stream().mapToInt(QuizQuestion::getPoints).sum());</span>
+        }
+        
+<span class="nc" id="L633">        return dto;</span>
+    }
+    
+    private QuizQuestionDto convertQuestionToDto(QuizQuestion question) {
+<span class="nc" id="L637">        QuizQuestionDto dto = new QuizQuestionDto();</span>
+<span class="nc" id="L638">        dto.setId(question.getId());</span>
+<span class="nc" id="L639">        dto.setQuizId(question.getQuizId());</span>
+<span class="nc" id="L640">        dto.setQuestion(question.getQuestion());</span>
+<span class="nc" id="L641">        dto.setType(question.getType());</span>
+<span class="nc" id="L642">        dto.setOptions(new ArrayList&lt;&gt;(question.getOptions()));</span>
+<span class="nc" id="L643">        dto.setCorrectAnswer(question.getCorrectAnswer());</span>
+<span class="nc" id="L644">        dto.setPoints(question.getPoints());</span>
+<span class="nc" id="L645">        dto.setExplanation(question.getExplanation());</span>
+<span class="nc" id="L646">        dto.setQuestionOrder(question.getQuestionOrder());</span>
+<span class="nc" id="L647">        return dto;</span>
+    }
+    
+    private QuizAttemptDto convertAttemptToDto(QuizAttempt attempt, boolean includeDetails) {
+<span class="nc" id="L651">        QuizAttemptDto dto = new QuizAttemptDto();</span>
+<span class="nc" id="L652">        dto.setId(attempt.getId());</span>
+<span class="nc" id="L653">        dto.setQuizId(attempt.getQuizId());</span>
+<span class="nc" id="L654">        dto.setUserId(attempt.getUserId());</span>
+<span class="nc" id="L655">        dto.setCourseId(attempt.getCourseId());</span>
+<span class="nc" id="L656">        dto.setStartedAt(attempt.getStartedAt());</span>
+<span class="nc" id="L657">        dto.setCompletedAt(attempt.getCompletedAt());</span>
+<span class="nc" id="L658">        dto.setExpiresAt(attempt.getExpiresAt());</span>
+<span class="nc" id="L659">        dto.setIsExpired(attempt.getIsExpired());</span>
+        
+        // Calculer le temps restant en secondes
+<span class="nc bnc" id="L662" title="All 4 branches missed.">        if (attempt.getExpiresAt() != null &amp;&amp; !attempt.getIsCompleted()) {</span>
+<span class="nc" id="L663">            LocalDateTime now = LocalDateTime.now();</span>
+<span class="nc bnc" id="L664" title="All 2 branches missed.">            if (now.isBefore(attempt.getExpiresAt())) {</span>
+<span class="nc" id="L665">                long secondsRemaining = java.time.Duration.between(now, attempt.getExpiresAt()).getSeconds();</span>
+<span class="nc" id="L666">                dto.setRemainingTimeSeconds(secondsRemaining);</span>
+<span class="nc" id="L667">            } else {</span>
+<span class="nc" id="L668">                dto.setRemainingTimeSeconds(0L);</span>
+            }
+        }
+        
+<span class="nc" id="L672">        dto.setScore(attempt.getScore());</span>
+<span class="nc" id="L673">        dto.setTotalPoints(attempt.getTotalPoints());</span>
+<span class="nc" id="L674">        dto.setEarnedPoints(attempt.getEarnedPoints());</span>
+<span class="nc" id="L675">        dto.setPassed(attempt.getPassed());</span>
+<span class="nc" id="L676">        dto.setIsCompleted(attempt.getIsCompleted());</span>
+        
+<span class="nc bnc" id="L678" title="All 2 branches missed.">        if (includeDetails) {</span>
+<span class="nc" id="L679">            dto.setAnswers(new HashMap&lt;&gt;(attempt.getAnswers()));</span>
+        }
+        
+<span class="nc bnc" id="L682" title="All 2 branches missed.">        if (attempt.getQuiz() != null) {</span>
+<span class="nc" id="L683">            dto.setQuizTitle(attempt.getQuiz().getTitle());</span>
+        }
+        
+<span class="nc bnc" id="L686" title="All 2 branches missed.">        if (attempt.getUser() != null) {</span>
+<span class="nc" id="L687">            dto.setUserName(attempt.getUser().getFirstName() + &quot; &quot; + attempt.getUser().getLastName());</span>
+        }
+        
+<span class="nc bnc" id="L690" title="All 2 branches missed.">        if (attempt.getCourse() != null) {</span>
+<span class="nc" id="L691">            dto.setCourseTitle(attempt.getCourse().getTitle());</span>
+        }
+        
+<span class="nc" id="L694">        return dto;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

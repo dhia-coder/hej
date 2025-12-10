@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ModuleController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">ModuleController.java</span></div><h1>ModuleController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.dto.ModuleRequest;
+import com.example.learning_service.dto.ModuleResponse;
+import com.example.learning_service.entity.Module;
+import com.example.learning_service.service.ModuleService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/api/modules&quot;)
+@RequiredArgsConstructor
+@CrossOrigin(origins = &quot;*&quot;)
+public class ModuleController {
+    
+    private final ModuleService moduleService;
+    
+    @PostMapping
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;ModuleResponse&gt; createModule(@Valid @RequestBody ModuleRequest request) {
+        try {
+<span class="nc" id="L29">            Module module = moduleService.createModule(request);</span>
+<span class="nc" id="L30">            ModuleResponse response = ModuleResponse.fromEntity(module);</span>
+<span class="nc" id="L31">            return ResponseEntity.status(HttpStatus.CREATED).body(response);</span>
+<span class="nc" id="L32">        } catch (Exception e) {</span>
+<span class="nc" id="L33">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @PutMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;ModuleResponse&gt; updateModule(@PathVariable Long id, @Valid @RequestBody ModuleRequest request) {
+        try {
+<span class="nc" id="L41">            Module module = moduleService.updateModule(id, request);</span>
+<span class="nc" id="L42">            ModuleResponse response = ModuleResponse.fromEntity(module);</span>
+<span class="nc" id="L43">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L44">        } catch (Exception e) {</span>
+<span class="nc" id="L45">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @DeleteMapping(&quot;/{id}&quot;)
+    @PreAuthorize(&quot;hasAnyRole('ADMIN', 'TEACHER')&quot;)
+    public ResponseEntity&lt;Void&gt; deleteModule(@PathVariable Long id) {
+        try {
+<span class="nc" id="L53">            moduleService.deleteModule(id);</span>
+<span class="nc" id="L54">            return ResponseEntity.noContent().build();</span>
+<span class="nc" id="L55">        } catch (Exception e) {</span>
+<span class="nc" id="L56">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/course/{courseId}&quot;)
+    public ResponseEntity&lt;List&lt;ModuleResponse&gt;&gt; getModulesByCourse(@PathVariable Long courseId) {
+        try {
+<span class="nc" id="L63">            List&lt;Module&gt; modules = moduleService.getModulesByCourse(courseId);</span>
+<span class="nc" id="L64">            List&lt;ModuleResponse&gt; responses = modules.stream()</span>
+<span class="nc" id="L65">                .map(ModuleResponse::fromEntity)</span>
+<span class="nc" id="L66">                .collect(java.util.stream.Collectors.toList());</span>
+<span class="nc" id="L67">            return ResponseEntity.ok(responses);</span>
+<span class="nc" id="L68">        } catch (Exception e) {</span>
+<span class="nc" id="L69">            return ResponseEntity.badRequest().build();</span>
+        }
+    }
+    
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;ModuleResponse&gt; getModuleById(@PathVariable Long id) {
+        try {
+<span class="nc" id="L76">            Module module = moduleService.getModuleById(id);</span>
+<span class="nc" id="L77">            ModuleResponse response = ModuleResponse.fromEntity(module);</span>
+<span class="nc" id="L78">            return ResponseEntity.ok(response);</span>
+<span class="nc" id="L79">        } catch (Exception e) {</span>
+<span class="nc" id="L80">            return ResponseEntity.notFound().build();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

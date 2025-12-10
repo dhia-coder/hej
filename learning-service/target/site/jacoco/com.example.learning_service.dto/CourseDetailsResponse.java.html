@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CourseDetailsResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.dto</a> &gt; <span class="el_source">CourseDetailsResponse.java</span></div><h1>CourseDetailsResponse.java</h1><pre class="source lang-java linenums">package com.example.learning_service.dto;
+
+import com.example.learning_service.entity.Course;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Data
+public class CourseDetailsResponse {
+    private Long id;
+    private String title;
+    private String description;
+    private String shortDescription;
+    private String thumbnailImage;
+    private String previewVideo;
+    private java.math.BigDecimal price;
+    private String level;
+    private String status;
+    private String category;
+    private String language;
+    private LocalDateTime createdAt;
+    private LocalDateTime publishedAt;
+    private String teacherName;
+    private Long teacherId;
+    private List&lt;ModuleDetailsResponse&gt; modules;
+
+    public static CourseDetailsResponse fromEntity(Course course) {
+<span class="nc" id="L30">        return fromEntity(course, true);</span>
+    }
+
+    public static CourseDetailsResponse fromEntity(Course course, boolean includeContent) {
+<span class="nc" id="L34">        CourseDetailsResponse response = new CourseDetailsResponse();</span>
+<span class="nc" id="L35">        response.setId(course.getId());</span>
+<span class="nc" id="L36">        response.setTitle(course.getTitle());</span>
+<span class="nc" id="L37">        response.setDescription(course.getDescription());</span>
+<span class="nc" id="L38">        response.setShortDescription(course.getShortDescription());</span>
+<span class="nc" id="L39">        response.setThumbnailImage(course.getThumbnailImage());</span>
+<span class="nc" id="L40">        response.setPreviewVideo(course.getPreviewVideo());</span>
+<span class="nc" id="L41">        response.setPrice(course.getPrice());</span>
+<span class="nc" id="L42">        response.setLevel(course.getLevel().toString());</span>
+<span class="nc" id="L43">        response.setStatus(course.getStatus().toString());</span>
+<span class="nc" id="L44">        response.setCategory(course.getCategory());</span>
+<span class="nc" id="L45">        response.setLanguage(course.getLanguage());</span>
+<span class="nc" id="L46">        response.setCreatedAt(course.getCreatedAt());</span>
+<span class="nc" id="L47">        response.setPublishedAt(course.getPublishedAt());</span>
+<span class="nc" id="L48">        response.setTeacherName(course.getTeacher().getFirstName() + &quot; &quot; + course.getTeacher().getLastName());</span>
+<span class="nc" id="L49">        response.setTeacherId(course.getTeacher().getId());</span>
+        
+<span class="nc bnc" id="L51" title="All 2 branches missed.">        if (course.getModules() != null) {</span>
+<span class="nc" id="L52">            response.setModules(course.getModules().stream()</span>
+<span class="nc" id="L53">                    .map(module -&gt; ModuleDetailsResponse.fromEntity(module, includeContent))</span>
+<span class="nc" id="L54">                    .collect(Collectors.toList()));</span>
+        }
+        
+<span class="nc" id="L57">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

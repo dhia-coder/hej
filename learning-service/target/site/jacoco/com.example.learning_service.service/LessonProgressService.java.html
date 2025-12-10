@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LessonProgressService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">LessonProgressService.java</span></div><h1>LessonProgressService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.entity.*;
+import com.example.learning_service.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class LessonProgressService {
+
+    private final LessonProgressRepository lessonProgressRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final LessonRepository lessonRepository;
+    private final EnrollmentService enrollmentService;
+
+    public LessonProgress markLessonAsCompleted(Long userId, Long lessonId) {
+<span class="nc" id="L23">        System.out.println(&quot;📝 Marking lesson &quot; + lessonId + &quot; as completed for user &quot; + userId);</span>
+        
+        // Get the lesson
+<span class="nc" id="L26">        Lesson lesson = lessonRepository.findById(lessonId)</span>
+<span class="nc" id="L27">                .orElseThrow(() -&gt; new RuntimeException(&quot;Lesson not found with ID: &quot; + lessonId));</span>
+
+<span class="nc" id="L29">        Long courseId = lesson.getModule().getCourse().getId();</span>
+<span class="nc" id="L30">        System.out.println(&quot;Found lesson in course ID: &quot; + courseId);</span>
+
+        // Get the enrollment for this user and course
+<span class="nc" id="L33">        Enrollment enrollment = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId)</span>
+<span class="nc" id="L34">                .orElseThrow(() -&gt; new RuntimeException(&quot;No enrollment found for user &quot; + userId + &quot; in course &quot; + courseId));</span>
+        
+<span class="nc" id="L36">        System.out.println(&quot;Found enrollment: ID=&quot; + enrollment.getId());</span>
+
+        // Check if progress already exists
+<span class="nc" id="L39">        Optional&lt;LessonProgress&gt; existingProgress = lessonProgressRepository.findByEnrollmentIdAndLessonId(enrollment.getId(), lessonId);</span>
+
+        LessonProgress progress;
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        if (existingProgress.isPresent()) {</span>
+<span class="nc" id="L43">            progress = existingProgress.get();</span>
+<span class="nc" id="L44">            System.out.println(&quot;Updating existing lesson progress record&quot;);</span>
+        } else {
+<span class="nc" id="L46">            progress = new LessonProgress();</span>
+<span class="nc" id="L47">            progress.setEnrollment(enrollment);</span>
+<span class="nc" id="L48">            progress.setLesson(lesson);</span>
+<span class="nc" id="L49">            System.out.println(&quot;Creating new lesson progress record&quot;);</span>
+        }
+
+<span class="nc" id="L52">        progress.setCompleted(true);</span>
+<span class="nc" id="L53">        progress.setCompletedAt(LocalDateTime.now());</span>
+<span class="nc" id="L54">        progress.setLastAccessedAt(LocalDateTime.now());</span>
+
+<span class="nc" id="L56">        LessonProgress savedProgress = lessonProgressRepository.save(progress);</span>
+<span class="nc" id="L57">        System.out.println(&quot;Saved lesson progress with ID: &quot; + savedProgress.getId() + &quot;, completed: &quot; + savedProgress.isCompleted());</span>
+
+        // Update course progress
+<span class="nc" id="L60">        updateCourseProgress(enrollment);</span>
+
+<span class="nc" id="L62">        return savedProgress;</span>
+    }
+
+    public LessonProgress updateLessonProgress(Long userId, Long lessonId, Long watchedDuration) {
+        // Find the user's enrollment for this lesson's course
+<span class="nc" id="L67">        Lesson lesson = lessonRepository.findById(lessonId)</span>
+<span class="nc" id="L68">                .orElseThrow(() -&gt; new RuntimeException(&quot;Lesson not found&quot;));</span>
+        
+<span class="nc" id="L70">        Long courseId = lesson.getModule().getCourse().getId();</span>
+        
+<span class="nc" id="L72">        Enrollment enrollment = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId)</span>
+<span class="nc" id="L73">                .orElseThrow(() -&gt; new RuntimeException(&quot;User is not enrolled in this course&quot;));</span>
+
+        // Find or create lesson progress
+<span class="nc" id="L76">        LessonProgress progress = lessonProgressRepository</span>
+<span class="nc" id="L77">                .findByEnrollmentIdAndLessonId(enrollment.getId(), lessonId)</span>
+<span class="nc" id="L78">                .orElse(new LessonProgress());</span>
+
+<span class="nc bnc" id="L80" title="All 2 branches missed.">        if (progress.getId() == null) {</span>
+<span class="nc" id="L81">            progress.setEnrollment(enrollment);</span>
+<span class="nc" id="L82">            progress.setLesson(lesson);</span>
+        }
+
+<span class="nc" id="L85">        progress.setWatchedDuration(watchedDuration);</span>
+<span class="nc" id="L86">        progress.setLastAccessedAt(LocalDateTime.now());</span>
+
+        // Auto-complete if watched duration reaches lesson duration
+<span class="nc bnc" id="L89" title="All 4 branches missed.">        if (lesson.getVideoDuration() != null &amp;&amp; watchedDuration &gt;= lesson.getVideoDuration()) {</span>
+<span class="nc" id="L90">            progress.setCompleted(true);</span>
+<span class="nc" id="L91">            progress.setCompletedAt(LocalDateTime.now());</span>
+        }
+
+<span class="nc" id="L94">        LessonProgress savedProgress = lessonProgressRepository.save(progress);</span>
+
+        // Update overall course progress if lesson was completed
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        if (progress.isCompleted()) {</span>
+<span class="nc" id="L98">            updateCourseProgress(enrollment);</span>
+        }
+
+<span class="nc" id="L101">        return savedProgress;</span>
+    }
+
+    public List&lt;LessonProgress&gt; getUserLessonProgress(Long userId, Long courseId) {
+<span class="nc" id="L105">        Optional&lt;Enrollment&gt; enrollmentOpt = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId);</span>
+        
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (enrollmentOpt.isPresent()) {</span>
+<span class="nc" id="L108">            return lessonProgressRepository.findByEnrollmentId(enrollmentOpt.get().getId());</span>
+        } else {
+            // User is not enrolled, return empty list (similar to getCourseProgressPercentage)
+<span class="nc" id="L111">            System.out.println(&quot;No enrollment found for user &quot; + userId + &quot; in course &quot; + courseId + &quot;, returning empty progress list&quot;);</span>
+<span class="nc" id="L112">            return Collections.emptyList();</span>
+        }
+    }
+
+    public Optional&lt;LessonProgress&gt; getLessonProgress(Long userId, Long lessonId) {
+<span class="nc" id="L117">        return lessonProgressRepository.findByUserIdAndLessonId(userId, lessonId);</span>
+    }
+
+    private void updateCourseProgress(Enrollment enrollment) {
+<span class="nc" id="L121">        long completedLessons = lessonProgressRepository.countCompletedLessonsByEnrollment(enrollment.getId());</span>
+<span class="nc" id="L122">        long totalLessons = lessonProgressRepository.countTotalLessonsByCourse(enrollment.getCourse().getId());</span>
+
+<span class="nc" id="L124">        System.out.println(&quot;Updating progress for enrollment &quot; + enrollment.getId() + </span>
+                          &quot;: completed=&quot; + completedLessons + &quot;, total=&quot; + totalLessons);
+        
+        // Debug: Check all lesson progress records for this enrollment
+<span class="nc" id="L128">        List&lt;LessonProgress&gt; allProgress = lessonProgressRepository.findByEnrollmentId(enrollment.getId());</span>
+<span class="nc" id="L129">        System.out.println(&quot;Total lesson progress records for enrollment &quot; + enrollment.getId() + &quot;: &quot; + allProgress.size());</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">        for (LessonProgress lp : allProgress) {</span>
+<span class="nc" id="L131">            System.out.println(&quot;  Lesson &quot; + lp.getLesson().getId() + &quot; - completed: &quot; + lp.isCompleted());</span>
+<span class="nc" id="L132">        }</span>
+
+<span class="nc bnc" id="L134" title="All 2 branches missed.">        if (totalLessons &gt; 0) {</span>
+            // Calculate progress based ONLY on completed lessons / total lessons (not duration)
+<span class="nc" id="L136">            double progressPercentage = (double) completedLessons / totalLessons * 100.0;</span>
+            
+            // Ensure exactly 100% when all lessons are completed
+<span class="nc bnc" id="L139" title="All 2 branches missed.">            if (completedLessons == totalLessons) {</span>
+<span class="nc" id="L140">                progressPercentage = 100.0;</span>
+            }
+            
+            // Round to 2 decimal places for precision
+<span class="nc" id="L144">            progressPercentage = Math.round(progressPercentage * 100.0) / 100.0;</span>
+            
+<span class="nc" id="L146">            System.out.println(&quot;Calculated progress: &quot; + progressPercentage + &quot;% (&quot; + completedLessons + &quot;/&quot; + totalLessons + &quot; lessons)&quot;);</span>
+<span class="nc" id="L147">            enrollmentService.updateProgress(enrollment.getId(), progressPercentage);</span>
+<span class="nc" id="L148">        } else {</span>
+<span class="nc" id="L149">            System.out.println(&quot;No lessons found for course &quot; + enrollment.getCourse().getId());</span>
+<span class="nc" id="L150">            enrollmentService.updateProgress(enrollment.getId(), 0.0);</span>
+        }
+<span class="nc" id="L152">    }</span>
+
+    public double getCourseProgressPercentage(Long courseId, Long userId) {
+        try {
+<span class="nc" id="L156">            System.out.println(&quot;Getting progress for courseId: &quot; + courseId + &quot;, userId: &quot; + userId);</span>
+<span class="nc" id="L157">            Enrollment enrollment = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId)</span>
+<span class="nc" id="L158">                    .orElse(null);</span>
+            
+<span class="nc bnc" id="L160" title="All 2 branches missed.">            if (enrollment == null) {</span>
+<span class="nc" id="L161">                System.out.println(&quot;No enrollment found for user &quot; + userId + &quot; in course &quot; + courseId);</span>
+<span class="nc" id="L162">                return 0.0;</span>
+            }
+            
+            // Recalculate progress to ensure it's up to date
+<span class="nc" id="L166">            updateCourseProgress(enrollment);</span>
+            
+            // Refresh enrollment to get updated progress
+<span class="nc" id="L169">            enrollment = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId).orElse(enrollment);</span>
+            
+<span class="nc" id="L171">            double progress = enrollment.getProgress();</span>
+<span class="nc" id="L172">            System.out.println(&quot;Found enrollment with progress: &quot; + progress);</span>
+<span class="nc" id="L173">            return progress;</span>
+<span class="nc" id="L174">        } catch (Exception e) {</span>
+<span class="nc" id="L175">            System.err.println(&quot;Error getting course progress: &quot; + e.getMessage());</span>
+<span class="nc" id="L176">            e.printStackTrace();</span>
+<span class="nc" id="L177">            return 0.0;</span>
+        }
+    }
+    
+    public void recalculateCourseProgress(Long courseId, Long userId) {
+<span class="nc" id="L182">        Optional&lt;Enrollment&gt; enrollmentOpt = enrollmentRepository.findByStudentIdAndCourseId(userId, courseId);</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">        if (enrollmentOpt.isPresent()) {</span>
+<span class="nc" id="L184">            updateCourseProgress(enrollmentOpt.get());</span>
+        } else {
+<span class="nc" id="L186">            System.out.println(&quot;Warning: No enrollment found for user &quot; + userId + &quot; and course &quot; + courseId);</span>
+        }
+<span class="nc" id="L188">    }</span>
+    
+    public void markAllLessonsCompleted(Long courseId, Long userId) {
+        // Get all lessons for this course
+<span class="nc" id="L192">        List&lt;Lesson&gt; lessons = lessonRepository.findByCourseIdOrderByModuleAndLesson(courseId);</span>
+<span class="nc" id="L193">        System.out.println(&quot;Found &quot; + lessons.size() + &quot; lessons for course &quot; + courseId);</span>
+        
+<span class="nc bnc" id="L195" title="All 2 branches missed.">        if (lessons.isEmpty()) {</span>
+<span class="nc" id="L196">            System.out.println(&quot;No lessons found for course &quot; + courseId + &quot;. Checking if course exists...&quot;);</span>
+            // Let's also check what lessons exist in the database
+<span class="nc" id="L198">            List&lt;Lesson&gt; allLessons = lessonRepository.findAll();</span>
+<span class="nc" id="L199">            System.out.println(&quot;Total lessons in database: &quot; + allLessons.size());</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">            for (Lesson lesson : allLessons) {</span>
+<span class="nc" id="L201">                System.out.println(&quot;  Lesson ID: &quot; + lesson.getId() + </span>
+<span class="nc" id="L202">                                 &quot;, Title: &quot; + lesson.getTitle() + </span>
+<span class="nc" id="L203">                                 &quot;, Module ID: &quot; + lesson.getModule().getId() + </span>
+<span class="nc" id="L204">                                 &quot;, Course ID: &quot; + lesson.getModule().getCourse().getId());</span>
+<span class="nc" id="L205">            }</span>
+        }
+        
+<span class="nc bnc" id="L208" title="All 2 branches missed.">        for (Lesson lesson : lessons) {</span>
+<span class="nc" id="L209">            markLessonAsCompleted(userId, lesson.getId());</span>
+<span class="nc" id="L210">        }</span>
+<span class="nc" id="L211">    }</span>
+    
+    public Map&lt;String, Object&gt; debugLessonsAndCourses() {
+<span class="nc" id="L214">        Map&lt;String, Object&gt; debug = new HashMap&lt;&gt;();</span>
+        
+        // Get all lessons
+<span class="nc" id="L217">        List&lt;Lesson&gt; allLessons = lessonRepository.findAll();</span>
+<span class="nc" id="L218">        debug.put(&quot;totalLessons&quot;, allLessons.size());</span>
+        
+<span class="nc" id="L220">        List&lt;Map&lt;String, Object&gt;&gt; lessonDetails = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">        for (Lesson lesson : allLessons) {</span>
+<span class="nc" id="L222">            Map&lt;String, Object&gt; lessonInfo = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L223">            lessonInfo.put(&quot;lessonId&quot;, lesson.getId());</span>
+<span class="nc" id="L224">            lessonInfo.put(&quot;lessonTitle&quot;, lesson.getTitle());</span>
+<span class="nc" id="L225">            lessonInfo.put(&quot;moduleId&quot;, lesson.getModule().getId());</span>
+<span class="nc" id="L226">            lessonInfo.put(&quot;moduleTitle&quot;, lesson.getModule().getTitle());</span>
+<span class="nc" id="L227">            lessonInfo.put(&quot;courseId&quot;, lesson.getModule().getCourse().getId());</span>
+<span class="nc" id="L228">            lessonInfo.put(&quot;courseTitle&quot;, lesson.getModule().getCourse().getTitle());</span>
+<span class="nc" id="L229">            lessonDetails.add(lessonInfo);</span>
+<span class="nc" id="L230">        }</span>
+<span class="nc" id="L231">        debug.put(&quot;lessons&quot;, lessonDetails);</span>
+        
+        // Test the specific query for course 1
+<span class="nc" id="L234">        List&lt;Lesson&gt; course1Lessons = lessonRepository.findByCourseIdOrderByModuleAndLesson(1L);</span>
+<span class="nc" id="L235">        debug.put(&quot;course1LessonsCount&quot;, course1Lessons.size());</span>
+        
+<span class="nc" id="L237">        return debug;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

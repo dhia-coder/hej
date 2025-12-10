@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtTokenProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.security</a> &gt; <span class="el_source">JwtTokenProvider.java</span></div><h1>JwtTokenProvider.java</h1><pre class="source lang-java linenums">package com.example.learning_service.security;
+
+import io.jsonwebtoken.*;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Component;
+import com.example.learning_service.repository.UserRepository;
+
+import javax.crypto.SecretKey;
+import java.util.Date;
+
+@Component
+<span class="nc" id="L16">public class JwtTokenProvider {</span>
+
+    @Value(&quot;${jwt.secret}&quot;)
+    private String jwtSecret;
+
+    @Value(&quot;${jwt.expiration}&quot;)
+    private int jwtExpirationInMs;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    private SecretKey getSigningKey() {
+<span class="nc" id="L28">        return Keys.hmacShaKeyFor(jwtSecret.getBytes());</span>
+    }
+
+    public String generateToken(Authentication authentication) {
+<span class="nc" id="L32">        UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();</span>
+<span class="nc" id="L33">        Date expiryDate = new Date(System.currentTimeMillis() + jwtExpirationInMs);</span>
+
+<span class="nc" id="L35">        return Jwts.builder()</span>
+<span class="nc" id="L36">                .subject(userPrincipal.getUsername())</span>
+<span class="nc" id="L37">                .issuedAt(new Date())</span>
+<span class="nc" id="L38">                .expiration(expiryDate)</span>
+<span class="nc" id="L39">                .signWith(getSigningKey())</span>
+<span class="nc" id="L40">                .compact();</span>
+    }
+
+    public String generateRefreshToken(String username) {
+<span class="nc" id="L44">        Date expiryDate = new Date(System.currentTimeMillis() + (jwtExpirationInMs * 7)); // 7 days</span>
+        
+<span class="nc" id="L46">        return Jwts.builder()</span>
+<span class="nc" id="L47">                .subject(username)</span>
+<span class="nc" id="L48">                .issuedAt(new Date())</span>
+<span class="nc" id="L49">                .expiration(expiryDate)</span>
+<span class="nc" id="L50">                .signWith(getSigningKey())</span>
+<span class="nc" id="L51">                .compact();</span>
+    }
+
+    public String getUsernameFromToken(String token) {
+<span class="nc" id="L55">        Claims claims = Jwts.parser()</span>
+<span class="nc" id="L56">                .verifyWith(getSigningKey())</span>
+<span class="nc" id="L57">                .build()</span>
+<span class="nc" id="L58">                .parseSignedClaims(token)</span>
+<span class="nc" id="L59">                .getPayload();</span>
+
+<span class="nc" id="L61">        return claims.getSubject();</span>
+    }
+
+    public Long getUserIdFromToken(String token) {
+<span class="nc" id="L65">        String username = getUsernameFromToken(token);</span>
+<span class="nc" id="L66">        return userRepository.findByEmail(username)</span>
+<span class="nc" id="L67">                .map(user -&gt; user.getId())</span>
+<span class="nc" id="L68">                .orElse(null);</span>
+    }
+
+    public boolean validateToken(String authToken) {
+        try {
+<span class="nc" id="L73">            Jwts.parser()</span>
+<span class="nc" id="L74">                .verifyWith(getSigningKey())</span>
+<span class="nc" id="L75">                .build()</span>
+<span class="nc" id="L76">                .parseSignedClaims(authToken);</span>
+<span class="nc" id="L77">            return true;</span>
+<span class="nc" id="L78">        } catch (JwtException | IllegalArgumentException e) {</span>
+<span class="nc" id="L79">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuizQuestion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.entity</a> &gt; <span class="el_source">QuizQuestion.java</span></div><h1>QuizQuestion.java</h1><pre class="source lang-java linenums">package com.example.learning_service.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;quiz_questions&quot;)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;})
+public class QuizQuestion {
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Column(nullable = false)
+    private Long quizId;
+    
+    @Column(nullable = false, columnDefinition = &quot;TEXT&quot;)
+    private String question;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private QuestionType type = QuestionType.MULTIPLE_CHOICE;
+    
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = &quot;quiz_question_options&quot;, joinColumns = @JoinColumn(name = &quot;question_id&quot;))
+    @Column(name = &quot;option&quot;, columnDefinition = &quot;TEXT&quot;)
+    @OrderColumn(name = &quot;option_order&quot;)
+    private List&lt;String&gt; options = new ArrayList&lt;&gt;();
+    
+    @Column(nullable = false, columnDefinition = &quot;TEXT&quot;)
+    private String correctAnswer;
+    
+    @Column
+    private Integer points = 1; // Points pour cette question
+    
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String explanation; // Explication de la réponse correcte
+    
+    @Column(nullable = false)
+    private Integer questionOrder = 0; // Ordre de la question dans le quiz
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;quizId&quot;, insertable = false, updatable = false)
+    @JsonIgnoreProperties({&quot;questions&quot;, &quot;course&quot;})
+    private Quiz quiz;
+    
+<span class="nc" id="L57">    public enum QuestionType {</span>
+<span class="nc" id="L58">        MULTIPLE_CHOICE,  // Choix multiple (une seule réponse)</span>
+<span class="nc" id="L59">        TRUE_FALSE,       // Vrai ou Faux</span>
+<span class="nc" id="L60">        SHORT_ANSWER      // Réponse courte</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

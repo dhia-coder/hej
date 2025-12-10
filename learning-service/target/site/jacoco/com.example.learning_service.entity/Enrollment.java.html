@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Enrollment.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.entity</a> &gt; <span class="el_source">Enrollment.java</span></div><h1>Enrollment.java</h1><pre class="source lang-java linenums">package com.example.learning_service.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.Set;
+
+@Entity
+@Table(name = &quot;enrollments&quot;)
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Enrollment {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private LocalDateTime enrolledAt = LocalDateTime.now();
+
+    private LocalDateTime completedAt;
+
+    @Column(nullable = false)
+    private Double progress = 0.0; // Percentage (0-100)
+
+    @Enumerated(EnumType.STRING)
+    private EnrollmentStatus status = EnrollmentStatus.ACTIVE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;student_id&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;enrollments&quot;, &quot;password&quot;})
+    private User student;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;course_id&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;modules&quot;, &quot;enrollments&quot;})
+    private Course course;
+
+    @OneToMany(mappedBy = &quot;enrollment&quot;, cascade = CascadeType.ALL)
+    @JsonIgnore
+    private Set&lt;LessonProgress&gt; lessonProgress;
+
+<span class="fc" id="L51">    public enum EnrollmentStatus {</span>
+<span class="fc" id="L52">        ACTIVE, COMPLETED, DROPPED</span>
+    }
+
+    // Override equals and hashCode to avoid circular reference issues
+    @Override
+    public boolean equals(Object o) {
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (this == o) return true;</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (!(o instanceof Enrollment)) return false;</span>
+<span class="fc" id="L60">        Enrollment enrollment = (Enrollment) o;</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">        return id != null &amp;&amp; id.equals(enrollment.getId());</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L66">        return Objects.hash(id);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

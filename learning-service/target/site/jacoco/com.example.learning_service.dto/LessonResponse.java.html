@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LessonResponse.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.dto</a> &gt; <span class="el_source">LessonResponse.java</span></div><h1>LessonResponse.java</h1><pre class="source lang-java linenums">package com.example.learning_service.dto;
+
+import com.example.learning_service.entity.Lesson;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+public class LessonResponse {
+    private Long id;
+    private String title;
+    private String description;
+    private Integer orderIndex;
+    private Lesson.LessonType type;
+    private String videoUrl;
+    private String videoFileName;
+    private Long videoDuration;
+    private String content;
+    private String attachmentUrl;
+    private String attachmentFileName;
+    private boolean isFree;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+
+    public static LessonResponse fromEntity(Lesson lesson) {
+<span class="nc" id="L26">        return fromEntity(lesson, true);</span>
+    }
+
+    public static LessonResponse fromEntity(Lesson lesson, boolean includeContent) {
+<span class="nc" id="L30">        LessonResponse response = new LessonResponse();</span>
+<span class="nc" id="L31">        response.setId(lesson.getId());</span>
+<span class="nc" id="L32">        response.setTitle(lesson.getTitle());</span>
+<span class="nc" id="L33">        response.setDescription(lesson.getDescription());</span>
+<span class="nc" id="L34">        response.setOrderIndex(lesson.getOrderIndex());</span>
+<span class="nc" id="L35">        response.setType(lesson.getType());</span>
+<span class="nc" id="L36">        response.setVideoDuration(lesson.getVideoDuration());</span>
+<span class="nc" id="L37">        response.setFree(lesson.isFree());</span>
+<span class="nc" id="L38">        response.setCreatedAt(lesson.getCreatedAt());</span>
+<span class="nc" id="L39">        response.setUpdatedAt(lesson.getUpdatedAt());</span>
+        
+        // Only include content (video, text, attachments) if user has access
+<span class="nc bnc" id="L42" title="All 2 branches missed.">        if (includeContent) {</span>
+<span class="nc" id="L43">            response.setVideoUrl(lesson.getVideoUrl());</span>
+<span class="nc" id="L44">            response.setVideoFileName(lesson.getVideoFileName());</span>
+<span class="nc" id="L45">            response.setContent(lesson.getContent());</span>
+<span class="nc" id="L46">            response.setAttachmentUrl(lesson.getAttachmentUrl());</span>
+<span class="nc" id="L47">            response.setAttachmentFileName(lesson.getAttachmentFileName());</span>
+            
+            // Log for debugging
+<span class="nc bnc" id="L50" title="All 4 branches missed.">            if (lesson.getVideoFileName() != null || lesson.getVideoUrl() != null) {</span>
+<span class="nc" id="L51">                System.out.println(&quot;LessonResponse.fromEntity - Lesson ID: &quot; + lesson.getId() + </span>
+<span class="nc" id="L52">                    &quot;, videoUrl: &quot; + lesson.getVideoUrl() + </span>
+<span class="nc" id="L53">                    &quot;, videoFileName: &quot; + lesson.getVideoFileName());</span>
+            }
+        } else {
+            // Hide content but keep metadata visible
+<span class="nc" id="L57">            response.setVideoUrl(null);</span>
+<span class="nc" id="L58">            response.setVideoFileName(null);</span>
+<span class="nc" id="L59">            response.setContent(null);</span>
+<span class="nc" id="L60">            response.setAttachmentUrl(null);</span>
+<span class="nc" id="L61">            response.setAttachmentFileName(null);</span>
+        }
+        
+<span class="nc" id="L64">        return response;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

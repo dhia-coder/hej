@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">NotificationService.java</span></div><h1>NotificationService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.NotificationDto;
+import com.example.learning_service.entity.Notification;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.NotificationRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+<span class="nc" id="L24">@Slf4j</span>
+public class NotificationService {
+    
+    private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final EmailService emailService;
+    
+    @Transactional
+    public NotificationDto createNotification(NotificationDto notificationDto) {
+<span class="nc" id="L34">        System.out.println(&quot;NotificationService.createNotification called with:&quot;);</span>
+<span class="nc" id="L35">        System.out.println(&quot;Recipient ID: &quot; + notificationDto.getRecipientId());</span>
+<span class="nc" id="L36">        System.out.println(&quot;Sender ID: &quot; + notificationDto.getSenderId());</span>
+<span class="nc" id="L37">        System.out.println(&quot;Type: &quot; + notificationDto.getType());</span>
+<span class="nc" id="L38">        System.out.println(&quot;Title: &quot; + notificationDto.getTitle());</span>
+<span class="nc" id="L39">        System.out.println(&quot;Message: &quot; + notificationDto.getMessage());</span>
+        
+        try {
+            // Create notification entity
+<span class="nc" id="L43">            Notification notification = Notification.builder()</span>
+<span class="nc" id="L44">                    .recipientId(notificationDto.getRecipientId())</span>
+<span class="nc" id="L45">                    .senderId(notificationDto.getSenderId())</span>
+<span class="nc" id="L46">                    .type(notificationDto.getType())</span>
+<span class="nc" id="L47">                    .title(notificationDto.getTitle())</span>
+<span class="nc" id="L48">                    .message(notificationDto.getMessage())</span>
+<span class="nc" id="L49">                    .referenceId(notificationDto.getReferenceId())</span>
+<span class="nc" id="L50">                    .referenceType(notificationDto.getReferenceType())</span>
+<span class="nc" id="L51">                    .isRead(false)</span>
+<span class="nc" id="L52">                    .build();</span>
+            
+<span class="nc" id="L54">            System.out.println(&quot;Saving notification to database...&quot;);</span>
+            // Save to database
+<span class="nc" id="L56">            notification = notificationRepository.save(notification);</span>
+<span class="nc" id="L57">            System.out.println(&quot;Notification saved with ID: &quot; + notification.getId());</span>
+            
+            // Convert to DTO with sender information
+<span class="nc" id="L60">            NotificationDto savedNotification = convertToDto(notification);</span>
+            
+            // Send real-time notification via WebSocket
+            try {
+<span class="nc" id="L64">                sendRealTimeNotification(savedNotification);</span>
+<span class="nc" id="L65">            } catch (Exception e) {</span>
+<span class="nc" id="L66">                System.out.println(&quot;WebSocket notification failed (this is expected if WebSocket is not fully configured): &quot; + e.getMessage());</span>
+<span class="nc" id="L67">            }</span>
+            
+            // Send email notification
+            try {
+<span class="nc" id="L71">                sendEmailNotification(savedNotification);</span>
+<span class="nc" id="L72">            } catch (Exception e) {</span>
+<span class="nc" id="L73">                log.error(&quot;Failed to send email notification: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L74">            }</span>
+            
+<span class="nc" id="L76">            log.info(&quot;Created notification: {} for user: {}&quot;, notification.getType(), notification.getRecipientId());</span>
+            
+<span class="nc" id="L78">            return savedNotification;</span>
+<span class="nc" id="L79">        } catch (Exception e) {</span>
+<span class="nc" id="L80">            System.err.println(&quot;Error creating notification: &quot; + e.getMessage());</span>
+<span class="nc" id="L81">            e.printStackTrace();</span>
+<span class="nc" id="L82">            throw e;</span>
+        }
+    }
+    
+    public void sendRealTimeNotification(NotificationDto notification) {
+        try {
+            // Send to specific user's notification queue
+<span class="nc" id="L89">            messagingTemplate.convertAndSendToUser(</span>
+<span class="nc" id="L90">                notification.getRecipientId().toString(),</span>
+                &quot;/queue/notifications&quot;,
+                notification
+            );
+            
+            // Also send unread count update
+<span class="nc" id="L96">            long unreadCount = getUnreadCount(notification.getRecipientId());</span>
+<span class="nc" id="L97">            messagingTemplate.convertAndSendToUser(</span>
+<span class="nc" id="L98">                notification.getRecipientId().toString(),</span>
+                &quot;/queue/unread-count&quot;,
+<span class="nc" id="L100">                unreadCount</span>
+            );
+            
+<span class="nc" id="L103">            log.info(&quot;Sent real-time notification to user: {}&quot;, notification.getRecipientId());</span>
+<span class="nc" id="L104">        } catch (Exception e) {</span>
+<span class="nc" id="L105">            log.error(&quot;Failed to send real-time notification: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L106">        }</span>
+<span class="nc" id="L107">    }</span>
+    
+    public Page&lt;NotificationDto&gt; getUserNotifications(Long userId, int page, int size) {
+<span class="nc" id="L110">        Pageable pageable = PageRequest.of(page, size);</span>
+<span class="nc" id="L111">        Page&lt;Notification&gt; notifications = notificationRepository.findByRecipientIdOrderByCreatedAtDesc(userId, pageable);</span>
+        
+<span class="nc" id="L113">        return notifications.map(this::convertToDto);</span>
+    }
+    
+    public List&lt;NotificationDto&gt; getUnreadNotifications(Long userId) {
+<span class="nc" id="L117">        List&lt;Notification&gt; notifications = notificationRepository.findByRecipientIdAndIsReadFalseOrderByCreatedAtDesc(userId);</span>
+        
+<span class="nc" id="L119">        return notifications.stream()</span>
+<span class="nc" id="L120">                .map(this::convertToDto)</span>
+<span class="nc" id="L121">                .collect(Collectors.toList());</span>
+    }
+    
+    public long getUnreadCount(Long userId) {
+<span class="nc" id="L125">        return notificationRepository.countByRecipientIdAndIsReadFalse(userId);</span>
+    }
+    
+    @Transactional
+    public void markAsRead(Long notificationId, Long userId) {
+<span class="nc" id="L130">        notificationRepository.markAsReadByIdAndRecipientId(notificationId, userId);</span>
+        
+        // Send updated unread count
+<span class="nc" id="L133">        long unreadCount = getUnreadCount(userId);</span>
+<span class="nc" id="L134">        messagingTemplate.convertAndSendToUser(</span>
+<span class="nc" id="L135">            userId.toString(),</span>
+            &quot;/queue/unread-count&quot;,
+<span class="nc" id="L137">            unreadCount</span>
+        );
+<span class="nc" id="L139">    }</span>
+    
+    @Transactional
+    public void markAllAsRead(Long userId) {
+<span class="nc" id="L143">        notificationRepository.markAllAsReadByRecipientId(userId);</span>
+        
+        // Send updated unread count (should be 0)
+<span class="nc" id="L146">        messagingTemplate.convertAndSendToUser(</span>
+<span class="nc" id="L147">            userId.toString(),</span>
+            &quot;/queue/unread-count&quot;,
+<span class="nc" id="L149">            0L</span>
+        );
+<span class="nc" id="L151">    }</span>
+    
+    public void sendEmailNotification(NotificationDto notification) {
+        try {
+            // Get recipient user information
+<span class="nc" id="L156">            Optional&lt;User&gt; recipientUser = userRepository.findById(notification.getRecipientId());</span>
+<span class="nc bnc" id="L157" title="All 2 branches missed.">            if (recipientUser.isEmpty()) {</span>
+<span class="nc" id="L158">                log.warn(&quot;Cannot send email notification - recipient user not found: {}&quot;, notification.getRecipientId());</span>
+<span class="nc" id="L159">                return;</span>
+            }
+
+<span class="nc" id="L162">            User recipient = recipientUser.get();</span>
+<span class="nc" id="L163">            String recipientEmail = recipient.getEmail();</span>
+<span class="nc" id="L164">            String recipientName = recipient.getFirstName() + &quot; &quot; + recipient.getLastName();</span>
+
+            // Send email based on notification type
+<span class="nc bnc" id="L167" title="All 4 branches missed.">            switch (notification.getType()) {</span>
+                case &quot;BLOG_COMMENT&quot;:
+<span class="nc bnc" id="L169" title="All 2 branches missed.">                    if (notification.getReferenceId() != null) {</span>
+<span class="nc" id="L170">                        emailService.sendBlogCommentNotification(</span>
+                            recipientEmail,
+                            recipientName,
+<span class="nc" id="L173">                            notification.getSenderName(),</span>
+<span class="nc" id="L174">                            extractBlogTitleFromMessage(notification.getMessage()),</span>
+<span class="nc" id="L175">                            extractCommentFromMessage(notification.getMessage()),</span>
+<span class="nc" id="L176">                            notification.getReferenceId()</span>
+                        );
+                    }
+                    break;
+                case &quot;COURSE_ENROLLMENT&quot;:
+<span class="nc bnc" id="L181" title="All 2 branches missed.">                    if (notification.getReferenceId() != null) {</span>
+<span class="nc" id="L182">                        emailService.sendCourseEnrollmentNotification(</span>
+                            recipientEmail,
+                            recipientName,
+<span class="nc" id="L185">                            notification.getTitle(),</span>
+<span class="nc" id="L186">                            notification.getReferenceId()</span>
+                        );
+                    }
+                    break;
+                case &quot;PFE_APPLICATION&quot;:
+<span class="nc bnc" id="L191" title="All 2 branches missed.">                    if (notification.getReferenceId() != null) {</span>
+<span class="nc" id="L192">                        emailService.sendPFEApplicationNotification(</span>
+                            recipientEmail,
+                            recipientName,
+<span class="nc" id="L195">                            notification.getSenderName(),</span>
+<span class="nc" id="L196">                            notification.getTitle(),</span>
+<span class="nc" id="L197">                            notification.getReferenceId()</span>
+                        );
+                    }
+                    break;
+                default:
+<span class="nc" id="L202">                    log.info(&quot;No email template configured for notification type: {}&quot;, notification.getType());</span>
+                    break;
+            }
+
+<span class="nc" id="L206">            log.info(&quot;Email notification sent for type: {} to: {}&quot;, notification.getType(), recipientEmail);</span>
+<span class="nc" id="L207">        } catch (Exception e) {</span>
+<span class="nc" id="L208">            log.error(&quot;Failed to send email notification: {}&quot;, e.getMessage(), e);</span>
+<span class="nc" id="L209">        }</span>
+<span class="nc" id="L210">    }</span>
+
+    private String extractBlogTitleFromMessage(String message) {
+        // Extract blog title from message like: &quot;John Doe commented on your blog &quot;My Blog Title&quot;: Comment text&quot;
+        try {
+<span class="nc" id="L215">            int startIndex = message.indexOf(&quot;\&quot;&quot;) + 1;</span>
+<span class="nc" id="L216">            int endIndex = message.indexOf(&quot;\&quot;&quot;, startIndex);</span>
+<span class="nc bnc" id="L217" title="All 4 branches missed.">            if (startIndex &gt; 0 &amp;&amp; endIndex &gt; startIndex) {</span>
+<span class="nc" id="L218">                return message.substring(startIndex, endIndex);</span>
+            }
+<span class="nc" id="L220">        } catch (Exception e) {</span>
+<span class="nc" id="L221">            log.warn(&quot;Could not extract blog title from message: {}&quot;, message);</span>
+<span class="nc" id="L222">        }</span>
+<span class="nc" id="L223">        return &quot;Your Blog Post&quot;;</span>
+    }
+
+    private String extractCommentFromMessage(String message) {
+        // Extract comment text from message like: &quot;John Doe commented on your blog &quot;My Blog Title&quot;: Comment text&quot;
+        try {
+<span class="nc" id="L229">            int colonIndex = message.lastIndexOf(&quot;: &quot;);</span>
+<span class="nc bnc" id="L230" title="All 4 branches missed.">            if (colonIndex &gt; 0 &amp;&amp; colonIndex + 2 &lt; message.length()) {</span>
+<span class="nc" id="L231">                return message.substring(colonIndex + 2);</span>
+            }
+<span class="nc" id="L233">        } catch (Exception e) {</span>
+<span class="nc" id="L234">            log.warn(&quot;Could not extract comment from message: {}&quot;, message);</span>
+<span class="nc" id="L235">        }</span>
+<span class="nc" id="L236">        return &quot;New comment on your blog&quot;;</span>
+    }
+
+    // Helper method for blog comment notifications
+    public void createBlogCommentNotification(Long blogAuthorId, Long commenterId, String commenterName, 
+                                            Long blogId, String blogTitle, String commentText) {
+<span class="nc" id="L242">        System.out.println(&quot;NotificationService.createBlogCommentNotification called&quot;);</span>
+<span class="nc" id="L243">        System.out.println(&quot;Blog Author ID: &quot; + blogAuthorId + &quot;, Commenter ID: &quot; + commenterId);</span>
+        
+        // Don't notify if user comments on their own blog
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        if (blogAuthorId.equals(commenterId)) {</span>
+<span class="nc" id="L247">            System.out.println(&quot;Skipping notification - same user&quot;);</span>
+<span class="nc" id="L248">            return;</span>
+        }
+        
+<span class="nc" id="L251">        System.out.println(&quot;Creating notification DTO...&quot;);</span>
+<span class="nc" id="L252">        NotificationDto notification = NotificationDto.createBlogCommentNotification(</span>
+            blogAuthorId, commenterId, commenterName, blogId, blogTitle, commentText
+        );
+        
+<span class="nc" id="L256">        System.out.println(&quot;Calling createNotification...&quot;);</span>
+<span class="nc" id="L257">        createNotification(notification);</span>
+<span class="nc" id="L258">        System.out.println(&quot;Notification creation completed&quot;);</span>
+<span class="nc" id="L259">    }</span>
+    
+    // Cleanup old notifications (can be scheduled)
+    @Transactional
+    public void cleanupOldNotifications() {
+<span class="nc" id="L264">        LocalDateTime cutoffDate = LocalDateTime.now().minusDays(30); // Keep notifications for 30 days</span>
+<span class="nc" id="L265">        notificationRepository.deleteOldReadNotifications(cutoffDate);</span>
+<span class="nc" id="L266">        log.info(&quot;Cleaned up old notifications before: {}&quot;, cutoffDate);</span>
+<span class="nc" id="L267">    }</span>
+    
+    private NotificationDto convertToDto(Notification notification) {
+<span class="nc" id="L270">        NotificationDto dto = NotificationDto.builder()</span>
+<span class="nc" id="L271">                .id(notification.getId())</span>
+<span class="nc" id="L272">                .recipientId(notification.getRecipientId())</span>
+<span class="nc" id="L273">                .senderId(notification.getSenderId())</span>
+<span class="nc" id="L274">                .type(notification.getType())</span>
+<span class="nc" id="L275">                .title(notification.getTitle())</span>
+<span class="nc" id="L276">                .message(notification.getMessage())</span>
+<span class="nc" id="L277">                .referenceId(notification.getReferenceId())</span>
+<span class="nc" id="L278">                .referenceType(notification.getReferenceType())</span>
+<span class="nc" id="L279">                .isRead(notification.getIsRead())</span>
+<span class="nc" id="L280">                .createdAt(notification.getCreatedAt())</span>
+<span class="nc" id="L281">                .readAt(notification.getReadAt())</span>
+<span class="nc" id="L282">                .build();</span>
+        
+        // Add sender information if available
+<span class="nc bnc" id="L285" title="All 2 branches missed.">        if (notification.getSenderId() != null) {</span>
+<span class="nc" id="L286">            Optional&lt;User&gt; sender = userRepository.findById(notification.getSenderId());</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">            if (sender.isPresent()) {</span>
+<span class="nc" id="L288">                User senderUser = sender.get();</span>
+<span class="nc" id="L289">                dto.setSenderName(senderUser.getFirstName() + &quot; &quot; + senderUser.getLastName());</span>
+                // Add avatar if you have it in User entity
+            }
+        }
+        
+<span class="nc" id="L294">        return dto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

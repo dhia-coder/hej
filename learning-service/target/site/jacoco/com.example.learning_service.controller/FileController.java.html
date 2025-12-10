@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FileController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.controller</a> &gt; <span class="el_source">FileController.java</span></div><h1>FileController.java</h1><pre class="source lang-java linenums">package com.example.learning_service.controller;
+
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.EnrollmentRepository;
+import com.example.learning_service.repository.LessonRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+@RestController
+@RequestMapping(&quot;/api&quot;)
+@CrossOrigin(origins = &quot;*&quot;)
+@RequiredArgsConstructor
+<span class="nc" id="L29">@Slf4j</span>
+public class FileController {
+
+    private final String uploadDir = &quot;uploads/&quot;;
+    private final LessonRepository lessonRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final UserRepository userRepository;
+
+    @GetMapping(&quot;/lessons/videos/{filename:.+}&quot;)
+    public ResponseEntity&lt;Resource&gt; serveVideo(@PathVariable String filename) {
+        try {
+<span class="nc" id="L40">            log.debug(&quot;Serving video: {}&quot;, filename);</span>
+            
+            // Simple approach: Serve the file if it exists (like course images)
+            // Access control is handled at the API level (lessons are not returned to unauthorized users)
+<span class="nc" id="L44">            Path filePath = Paths.get(uploadDir + &quot;lessons/videos/&quot;).resolve(filename).normalize();</span>
+<span class="nc" id="L45">            Resource resource = new UrlResource(filePath.toUri());</span>
+
+<span class="nc bnc" id="L47" title="All 4 branches missed.">            if (resource.exists() &amp;&amp; resource.isReadable()) {</span>
+<span class="nc" id="L48">                String contentType = Files.probeContentType(filePath);</span>
+<span class="nc bnc" id="L49" title="All 2 branches missed.">                if (contentType == null) {</span>
+<span class="nc" id="L50">                    contentType = &quot;application/octet-stream&quot;;</span>
+                }
+
+<span class="nc" id="L53">                return ResponseEntity.ok()</span>
+<span class="nc" id="L54">                        .contentType(MediaType.parseMediaType(contentType))</span>
+<span class="nc" id="L55">                        .header(HttpHeaders.CONTENT_DISPOSITION, &quot;inline; filename=\&quot;&quot; + resource.getFilename() + &quot;\&quot;&quot;)</span>
+<span class="nc" id="L56">                        .header(HttpHeaders.ACCEPT_RANGES, &quot;bytes&quot;) // Enable byte-range requests for video streaming</span>
+<span class="nc" id="L57">                        .body(resource);</span>
+            } else {
+<span class="nc" id="L59">                log.warn(&quot;Video file not found: {}&quot;, filePath.toAbsolutePath());</span>
+<span class="nc" id="L60">                return ResponseEntity.notFound().build();</span>
+            }
+<span class="nc" id="L62">        } catch (MalformedURLException e) {</span>
+<span class="nc" id="L63">            log.error(&quot;Malformed URL exception: &quot;, e);</span>
+<span class="nc" id="L64">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L65">        } catch (IOException e) {</span>
+<span class="nc" id="L66">            log.error(&quot;IO exception: &quot;, e);</span>
+<span class="nc" id="L67">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+<span class="nc" id="L68">        } catch (Exception e) {</span>
+<span class="nc" id="L69">            log.error(&quot;Unexpected exception: &quot;, e);</span>
+<span class="nc" id="L70">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+
+    private Long getCurrentUserId() {
+        try {
+<span class="nc" id="L76">            Authentication auth = SecurityContextHolder.getContext().getAuthentication();</span>
+<span class="nc bnc" id="L77" title="All 6 branches missed.">            if (auth != null &amp;&amp; auth.isAuthenticated() &amp;&amp; !auth.getName().equals(&quot;anonymousUser&quot;)) {</span>
+<span class="nc" id="L78">                String authName = auth.getName();</span>
+<span class="nc" id="L79">                log.debug(&quot;Authentication name: {}&quot;, authName);</span>
+                try {
+                    // Try to parse as Long first (if it's a user ID)
+<span class="nc" id="L82">                    return Long.parseLong(authName);</span>
+<span class="nc" id="L83">                } catch (NumberFormatException e) {</span>
+                    // If it's an email, find user by email
+<span class="nc" id="L85">                    User user = userRepository.findByEmail(authName).orElse(null);</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">                    if (user != null) {</span>
+<span class="nc" id="L87">                        log.debug(&quot;Found user by email: {}&quot;, user.getId());</span>
+<span class="nc" id="L88">                        return user.getId();</span>
+                    }
+                }
+            }
+<span class="nc" id="L92">        } catch (Exception e) {</span>
+<span class="nc" id="L93">            log.debug(&quot;Error getting current user ID: &quot;, e);</span>
+            // If authentication fails, return null (anonymous user)
+<span class="nc" id="L95">        }</span>
+<span class="nc" id="L96">        return null;</span>
+    }
+
+    @GetMapping(&quot;/courses/images/{filename:.+}&quot;)
+    public ResponseEntity&lt;Resource&gt; serveCourseImage(@PathVariable String filename) {
+        try {
+<span class="nc" id="L102">            Path filePath = Paths.get(uploadDir + &quot;courses/&quot;).resolve(filename).normalize();</span>
+<span class="nc" id="L103">            Resource resource = new UrlResource(filePath.toUri());</span>
+
+<span class="nc bnc" id="L105" title="All 4 branches missed.">            if (resource.exists() &amp;&amp; resource.isReadable()) {</span>
+<span class="nc" id="L106">                String contentType = Files.probeContentType(filePath);</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">                if (contentType == null) {</span>
+<span class="nc" id="L108">                    contentType = &quot;application/octet-stream&quot;;</span>
+                }
+
+<span class="nc" id="L111">                return ResponseEntity.ok()</span>
+<span class="nc" id="L112">                        .contentType(MediaType.parseMediaType(contentType))</span>
+<span class="nc" id="L113">                        .header(HttpHeaders.CONTENT_DISPOSITION, &quot;inline; filename=\&quot;&quot; + resource.getFilename() + &quot;\&quot;&quot;)</span>
+<span class="nc" id="L114">                        .body(resource);</span>
+            } else {
+<span class="nc" id="L116">                return ResponseEntity.notFound().build();</span>
+            }
+<span class="nc" id="L118">        } catch (MalformedURLException e) {</span>
+<span class="nc" id="L119">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L120">        } catch (IOException e) {</span>
+<span class="nc" id="L121">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+
+    @GetMapping(&quot;/lessons/attachments/{filename:.+}&quot;)
+    public ResponseEntity&lt;Resource&gt; serveLessonAttachment(@PathVariable String filename) {
+        try {
+<span class="nc" id="L128">            Path filePath = Paths.get(uploadDir + &quot;lessons/&quot;).resolve(filename).normalize();</span>
+<span class="nc" id="L129">            Resource resource = new UrlResource(filePath.toUri());</span>
+
+<span class="nc bnc" id="L131" title="All 4 branches missed.">            if (resource.exists() &amp;&amp; resource.isReadable()) {</span>
+<span class="nc" id="L132">                String contentType = Files.probeContentType(filePath);</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                if (contentType == null) {</span>
+<span class="nc" id="L134">                    contentType = &quot;application/octet-stream&quot;;</span>
+                }
+
+<span class="nc" id="L137">                return ResponseEntity.ok()</span>
+<span class="nc" id="L138">                        .contentType(MediaType.parseMediaType(contentType))</span>
+<span class="nc" id="L139">                        .header(HttpHeaders.CONTENT_DISPOSITION, &quot;attachment; filename=\&quot;&quot; + resource.getFilename() + &quot;\&quot;&quot;)</span>
+<span class="nc" id="L140">                        .body(resource);</span>
+            } else {
+<span class="nc" id="L142">                return ResponseEntity.notFound().build();</span>
+            }
+<span class="nc" id="L144">        } catch (MalformedURLException e) {</span>
+<span class="nc" id="L145">            return ResponseEntity.badRequest().build();</span>
+<span class="nc" id="L146">        } catch (IOException e) {</span>
+<span class="nc" id="L147">            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

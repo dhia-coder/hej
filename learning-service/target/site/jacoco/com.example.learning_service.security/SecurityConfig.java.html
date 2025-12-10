@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.security</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package com.example.learning_service.security;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import com.example.learning_service.config.SecurityExceptionHandler;
+
+import java.util.Arrays;
+
+<span class="nc" id="L29">@Slf4j</span>
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final UserDetailsService userDetailsService;
+    private final SecurityExceptionHandler securityExceptionHandler;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+<span class="nc" id="L42">        return new BCryptPasswordEncoder();</span>
+    }
+
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider() {
+<span class="nc" id="L47">        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();</span>
+<span class="nc" id="L48">        authProvider.setUserDetailsService(userDetailsService);</span>
+<span class="nc" id="L49">        authProvider.setPasswordEncoder(passwordEncoder());</span>
+<span class="nc" id="L50">        return authProvider;</span>
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+<span class="nc" id="L55">        return config.getAuthenticationManager();</span>
+    }
+
+    @Bean
+    public WebSecurityCustomizer webSecurityCustomizer() {
+        // Completely bypass Spring Security for actuator endpoints
+<span class="nc" id="L61">        return web -&gt; web.ignoring().requestMatchers(&quot;/actuator/**&quot;);</span>
+    }
+
+    @Bean
+    @org.springframework.core.annotation.Order(2) // Lower priority than MetricsSecurityConfig
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        // CRITICAL: Exclude metrics and actuator from this security chain
+        // They are handled by MetricsSecurityConfig with higher priority
+<span class="nc" id="L69">        http</span>
+<span class="nc" id="L70">            .securityMatcher(request -&gt; {</span>
+<span class="nc" id="L71">                String path = request.getRequestURI();</span>
+                // This SecurityFilterChain should NOT handle /metrics or /actuator
+<span class="nc bnc" id="L73" title="All 4 branches missed.">                boolean exclude = path.equals(&quot;/metrics&quot;) || path.startsWith(&quot;/actuator/&quot;);</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">                if (exclude) {</span>
+<span class="nc" id="L75">                    log.debug(&quot;Excluding {} from main SecurityConfig (handled by MetricsSecurityConfig)&quot;, path);</span>
+                }
+<span class="nc bnc" id="L77" title="All 2 branches missed.">                return !exclude;</span>
+            })
+<span class="nc" id="L79">            .csrf(csrf -&gt; csrf.disable())</span>
+<span class="nc" id="L80">            .cors(cors -&gt; cors.configurationSource(corsConfigurationSource()))</span>
+<span class="nc" id="L81">            .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="nc" id="L82">            .authorizeHttpRequests(authz -&gt; authz</span>
+                // Public API endpoints
+<span class="nc" id="L84">                .requestMatchers(&quot;/api/auth/**&quot;).permitAll()</span>
+<span class="nc" id="L85">                .requestMatchers(&quot;/api/lesson-progress/**&quot;).permitAll()</span>
+<span class="nc" id="L86">                .requestMatchers(&quot;/api/certificates/**&quot;).permitAll()</span>
+<span class="nc" id="L87">                .requestMatchers(&quot;/uploads/**&quot;).permitAll()</span>
+<span class="nc" id="L88">                .requestMatchers(&quot;/api/courses/**&quot;).permitAll()</span>
+<span class="nc" id="L89">                .requestMatchers(&quot;/api/modules/**&quot;).permitAll()</span>
+<span class="nc" id="L90">                .requestMatchers(&quot;/api/lessons/**&quot;).permitAll()</span>
+<span class="nc" id="L91">                .requestMatchers(&quot;/api/enrollments/**&quot;).permitAll()</span>
+<span class="nc" id="L92">                .requestMatchers(&quot;/api/email/**&quot;).permitAll()</span>
+<span class="nc" id="L93">                .requestMatchers(&quot;/api/ws/**&quot;).permitAll()</span>
+<span class="nc" id="L94">                .requestMatchers(&quot;/api/quizzes/**&quot;).permitAll()  // Temporary: Allow all quiz endpoints</span>
+<span class="nc" id="L95">                .requestMatchers(&quot;/error&quot;).permitAll()  // Allow error endpoint</span>
+                // Authenticated endpoints
+<span class="nc" id="L97">                .requestMatchers(&quot;/api/notifications/**&quot;).authenticated()</span>
+                // Role-based endpoints
+<span class="nc" id="L99">                .requestMatchers(&quot;/api/admin/**&quot;).hasRole(&quot;ADMIN&quot;)</span>
+<span class="nc" id="L100">                .requestMatchers(&quot;/api/teacher/**&quot;).hasAnyRole(&quot;TEACHER&quot;, &quot;ADMIN&quot;)</span>
+<span class="nc" id="L101">                .requestMatchers(&quot;/api/consultant/**&quot;).hasAnyRole(&quot;CONSULTANT&quot;, &quot;ADMIN&quot;)</span>
+<span class="nc" id="L102">                .anyRequest().authenticated()</span>
+            )
+<span class="nc" id="L104">            .exceptionHandling(exceptions -&gt; exceptions</span>
+<span class="nc" id="L105">                .authenticationEntryPoint(securityExceptionHandler)</span>
+<span class="nc" id="L106">                .accessDeniedHandler(securityExceptionHandler)</span>
+            );
+
+<span class="nc" id="L109">        http.authenticationProvider(authenticationProvider());</span>
+<span class="nc" id="L110">        http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);</span>
+        
+        // Log security configuration
+<span class="nc" id="L113">        log.info(&quot;Main SecurityConfig: Excluding /metrics and /actuator/** (handled by MetricsSecurityConfig)&quot;);</span>
+
+<span class="nc" id="L115">        return http.build();</span>
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+<span class="nc" id="L120">        CorsConfiguration configuration = new CorsConfiguration();</span>
+<span class="nc" id="L121">        configuration.setAllowedOrigins(Arrays.asList(</span>
+            &quot;http://localhost:4200&quot;,  // Backoffice Angular app
+            &quot;http://localhost:4201&quot;   // Frontoffice Angular app
+        ));
+<span class="nc" id="L125">        configuration.setAllowedMethods(Arrays.asList(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;DELETE&quot;, &quot;OPTIONS&quot;));</span>
+<span class="nc" id="L126">        configuration.setAllowedHeaders(Arrays.asList(&quot;*&quot;));</span>
+<span class="nc" id="L127">        configuration.setAllowCredentials(true);</span>
+        
+<span class="nc" id="L129">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="nc" id="L130">        source.registerCorsConfiguration(&quot;/**&quot;, configuration);</span>
+<span class="nc" id="L131">        return source;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

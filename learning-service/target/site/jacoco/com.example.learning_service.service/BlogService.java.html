@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BlogService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.service</a> &gt; <span class="el_source">BlogService.java</span></div><h1>BlogService.java</h1><pre class="source lang-java linenums">package com.example.learning_service.service;
+
+import com.example.learning_service.dto.*;
+import com.example.learning_service.entity.Blog;
+import com.example.learning_service.entity.Comment;
+import com.example.learning_service.entity.Reply;
+import com.example.learning_service.entity.User;
+import com.example.learning_service.repository.BlogRepository;
+import com.example.learning_service.repository.CommentRepository;
+import com.example.learning_service.repository.ReplyRepository;
+import com.example.learning_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class BlogService {
+
+    private final BlogRepository blogRepository;
+    private final CommentRepository commentRepository;
+    private final ReplyRepository replyRepository;
+    private final UserRepository userRepository;
+    private final NotificationService notificationService;
+
+    public BlogDto createBlog(CreateBlogRequest request, Long authorId) {
+<span class="nc" id="L31">        System.out.println(&quot;BlogService.createBlog called with authorId: &quot; + authorId);</span>
+<span class="nc" id="L32">        System.out.println(&quot;Request details - Title: &quot; + request.getTitle() + &quot;, Content length: &quot; + </span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">                          (request.getContent() != null ? request.getContent().length() : &quot;null&quot;));</span>
+        
+<span class="nc" id="L35">        User author = userRepository.findById(authorId)</span>
+<span class="nc" id="L36">                .orElseThrow(() -&gt; {</span>
+<span class="nc" id="L37">                    System.err.println(&quot;Author not found with ID: &quot; + authorId);</span>
+<span class="nc" id="L38">                    return new RuntimeException(&quot;Author not found with ID: &quot; + authorId);</span>
+                });
+
+<span class="nc" id="L41">        System.out.println(&quot;Found author: &quot; + author.getEmail() + &quot; (&quot; + author.getFirstName() + &quot; &quot; + author.getLastName() + &quot;)&quot;);</span>
+
+<span class="nc" id="L43">        Blog blog = new Blog();</span>
+<span class="nc" id="L44">        blog.setTitle(request.getTitle());</span>
+<span class="nc" id="L45">        blog.setContent(request.getContent());</span>
+<span class="nc" id="L46">        blog.setPhoto(request.getPhoto());</span>
+<span class="nc" id="L47">        blog.setTags(request.getTags());</span>
+<span class="nc" id="L48">        blog.setAuthor(author);</span>
+
+<span class="nc" id="L50">        System.out.println(&quot;Saving blog to database...&quot;);</span>
+<span class="nc" id="L51">        Blog savedBlog = blogRepository.save(blog);</span>
+<span class="nc" id="L52">        System.out.println(&quot;Blog saved with ID: &quot; + savedBlog.getId());</span>
+        
+<span class="nc" id="L54">        return convertToBlogDto(savedBlog);</span>
+    }
+
+    public List&lt;BlogDto&gt; getAllBlogs() {
+<span class="nc" id="L58">        return blogRepository.findAllByOrderByCreatedAtDesc()</span>
+<span class="nc" id="L59">                .stream()</span>
+<span class="nc" id="L60">                .map(this::convertToBlogDto)</span>
+<span class="nc" id="L61">                .collect(Collectors.toList());</span>
+    }
+
+    public BlogDto getBlogById(Long id) {
+<span class="nc" id="L65">        Blog blog = blogRepository.findById(id)</span>
+<span class="nc" id="L66">                .orElseThrow(() -&gt; new RuntimeException(&quot;Blog not found&quot;));</span>
+<span class="nc" id="L67">        return convertToBlogDto(blog);</span>
+    }
+
+    public BlogDto updateBlog(Long id, CreateBlogRequest request, Long authorId) {
+<span class="nc" id="L71">        Blog blog = blogRepository.findById(id)</span>
+<span class="nc" id="L72">                .orElseThrow(() -&gt; new RuntimeException(&quot;Blog not found&quot;));</span>
+
+<span class="nc bnc" id="L74" title="All 2 branches missed.">        if (!blog.getAuthor().getId().equals(authorId)) {</span>
+<span class="nc" id="L75">            throw new RuntimeException(&quot;You can only edit your own blogs&quot;);</span>
+        }
+
+<span class="nc" id="L78">        blog.setTitle(request.getTitle());</span>
+<span class="nc" id="L79">        blog.setContent(request.getContent());</span>
+<span class="nc" id="L80">        blog.setPhoto(request.getPhoto());</span>
+<span class="nc" id="L81">        blog.setTags(request.getTags());</span>
+
+<span class="nc" id="L83">        Blog updatedBlog = blogRepository.save(blog);</span>
+<span class="nc" id="L84">        return convertToBlogDto(updatedBlog);</span>
+    }
+
+    public void deleteBlog(Long id, Long authorId) {
+<span class="nc" id="L88">        Blog blog = blogRepository.findById(id)</span>
+<span class="nc" id="L89">                .orElseThrow(() -&gt; new RuntimeException(&quot;Blog not found&quot;));</span>
+
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        if (!blog.getAuthor().getId().equals(authorId)) {</span>
+<span class="nc" id="L92">            throw new RuntimeException(&quot;You can only delete your own blogs&quot;);</span>
+        }
+
+<span class="nc" id="L95">        blogRepository.delete(blog);</span>
+<span class="nc" id="L96">    }</span>
+
+    public BlogDto likeBlog(Long id) {
+<span class="nc" id="L99">        Blog blog = blogRepository.findById(id)</span>
+<span class="nc" id="L100">                .orElseThrow(() -&gt; new RuntimeException(&quot;Blog not found&quot;));</span>
+
+<span class="nc" id="L102">        blog.incrementLikes();</span>
+<span class="nc" id="L103">        Blog updatedBlog = blogRepository.save(blog);</span>
+<span class="nc" id="L104">        return convertToBlogDto(updatedBlog);</span>
+    }
+
+    public CommentDto addComment(Long blogId, CreateCommentRequest request, Long authorId) {
+<span class="nc" id="L108">        Blog blog = blogRepository.findById(blogId)</span>
+<span class="nc" id="L109">                .orElseThrow(() -&gt; new RuntimeException(&quot;Blog not found&quot;));</span>
+
+<span class="nc" id="L111">        User author = userRepository.findById(authorId)</span>
+<span class="nc" id="L112">                .orElseThrow(() -&gt; new RuntimeException(&quot;Author not found&quot;));</span>
+
+<span class="nc" id="L114">        Comment comment = new Comment();</span>
+<span class="nc" id="L115">        comment.setContent(request.getContent());</span>
+<span class="nc" id="L116">        comment.setAuthor(author);</span>
+<span class="nc" id="L117">        comment.setBlog(blog);</span>
+
+<span class="nc" id="L119">        Comment savedComment = commentRepository.save(comment);</span>
+        
+        // Send notification to blog author if someone else commented
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        if (!blog.getAuthor().getId().equals(authorId)) {</span>
+<span class="nc" id="L123">            System.out.println(&quot;Creating notification for blog comment:&quot;);</span>
+<span class="nc" id="L124">            System.out.println(&quot;Blog Author ID: &quot; + blog.getAuthor().getId());</span>
+<span class="nc" id="L125">            System.out.println(&quot;Commenter ID: &quot; + authorId);</span>
+<span class="nc" id="L126">            System.out.println(&quot;Blog Title: &quot; + blog.getTitle());</span>
+<span class="nc" id="L127">            System.out.println(&quot;Comment: &quot; + request.getContent());</span>
+            
+<span class="nc" id="L129">            notificationService.createBlogCommentNotification(</span>
+<span class="nc" id="L130">                blog.getAuthor().getId(), // Blog author (recipient)</span>
+                authorId, // Commenter (sender)
+<span class="nc" id="L132">                author.getFirstName() + &quot; &quot; + author.getLastName(), // Commenter name</span>
+                blogId, // Blog ID
+<span class="nc" id="L134">                blog.getTitle(), // Blog title</span>
+<span class="nc" id="L135">                request.getContent() // Comment text</span>
+            );
+        } else {
+<span class="nc" id="L138">            System.out.println(&quot;Not creating notification - user commented on their own blog&quot;);</span>
+        }
+        
+<span class="nc" id="L141">        return convertToCommentDto(savedComment);</span>
+    }
+
+    public List&lt;CommentDto&gt; getBlogComments(Long blogId) {
+<span class="nc" id="L145">        return commentRepository.findByBlogIdWithReplies(blogId)</span>
+<span class="nc" id="L146">                .stream()</span>
+<span class="nc" id="L147">                .map(this::convertToCommentDto)</span>
+<span class="nc" id="L148">                .collect(Collectors.toList());</span>
+    }
+
+    public ReplyDto addReply(Long commentId, CreateReplyRequest request, Long authorId) {
+<span class="nc" id="L152">        Comment comment = commentRepository.findById(commentId)</span>
+<span class="nc" id="L153">                .orElseThrow(() -&gt; new RuntimeException(&quot;Comment not found&quot;));</span>
+
+<span class="nc" id="L155">        User author = userRepository.findById(authorId)</span>
+<span class="nc" id="L156">                .orElseThrow(() -&gt; new RuntimeException(&quot;Author not found&quot;));</span>
+
+<span class="nc" id="L158">        Reply reply = new Reply();</span>
+<span class="nc" id="L159">        reply.setContent(request.getContent());</span>
+<span class="nc" id="L160">        reply.setAuthor(author);</span>
+<span class="nc" id="L161">        reply.setComment(comment);</span>
+
+<span class="nc" id="L163">        Reply savedReply = replyRepository.save(reply);</span>
+<span class="nc" id="L164">        return convertToReplyDto(savedReply);</span>
+    }
+
+    private BlogDto convertToBlogDto(Blog blog) {
+<span class="nc" id="L168">        BlogDto dto = new BlogDto();</span>
+<span class="nc" id="L169">        dto.setId(blog.getId());</span>
+<span class="nc" id="L170">        dto.setTitle(blog.getTitle());</span>
+<span class="nc" id="L171">        dto.setContent(blog.getContent());</span>
+<span class="nc" id="L172">        dto.setPhoto(blog.getPhoto());</span>
+<span class="nc" id="L173">        dto.setTags(blog.getTags());</span>
+<span class="nc" id="L174">        dto.setLikes(blog.getLikes());</span>
+<span class="nc" id="L175">        dto.setAuthorId(blog.getAuthor().getId());</span>
+<span class="nc" id="L176">        dto.setAuthorName(blog.getAuthor().getFirstName() + &quot; &quot; + blog.getAuthor().getLastName());</span>
+        
+        // Get author's first role name
+<span class="nc" id="L179">        String authorRole = blog.getAuthor().getRoles().stream()</span>
+<span class="nc" id="L180">                .findFirst()</span>
+<span class="nc" id="L181">                .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L182">                .orElse(&quot;USER&quot;);</span>
+<span class="nc" id="L183">        dto.setAuthorRole(authorRole);</span>
+        
+<span class="nc" id="L185">        dto.setCreatedAt(blog.getCreatedAt());</span>
+<span class="nc" id="L186">        dto.setUpdatedAt(blog.getUpdatedAt());</span>
+<span class="nc" id="L187">        dto.setCommentCount(blog.getComments().size());</span>
+<span class="nc" id="L188">        return dto;</span>
+    }
+
+    private CommentDto convertToCommentDto(Comment comment) {
+<span class="nc" id="L192">        CommentDto dto = new CommentDto();</span>
+<span class="nc" id="L193">        dto.setId(comment.getId());</span>
+<span class="nc" id="L194">        dto.setContent(comment.getContent());</span>
+<span class="nc" id="L195">        dto.setAuthorId(comment.getAuthor().getId());</span>
+<span class="nc" id="L196">        dto.setAuthorName(comment.getAuthor().getFirstName() + &quot; &quot; + comment.getAuthor().getLastName());</span>
+        
+        // Get author's first role name
+<span class="nc" id="L199">        String authorRole = comment.getAuthor().getRoles().stream()</span>
+<span class="nc" id="L200">                .findFirst()</span>
+<span class="nc" id="L201">                .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L202">                .orElse(&quot;USER&quot;);</span>
+<span class="nc" id="L203">        dto.setAuthorRole(authorRole);</span>
+        
+<span class="nc" id="L205">        dto.setBlogId(comment.getBlog().getId());</span>
+<span class="nc" id="L206">        dto.setCreatedAt(comment.getCreatedAt());</span>
+<span class="nc" id="L207">        dto.setReplies(comment.getReplies().stream().map(this::convertToReplyDto).collect(Collectors.toList()));</span>
+<span class="nc" id="L208">        dto.setReplyCount(comment.getReplies().size());</span>
+<span class="nc" id="L209">        return dto;</span>
+    }
+
+    private ReplyDto convertToReplyDto(Reply reply) {
+<span class="nc" id="L213">        ReplyDto dto = new ReplyDto();</span>
+<span class="nc" id="L214">        dto.setId(reply.getId());</span>
+<span class="nc" id="L215">        dto.setContent(reply.getContent());</span>
+<span class="nc" id="L216">        dto.setAuthorId(reply.getAuthor().getId());</span>
+<span class="nc" id="L217">        dto.setAuthorName(reply.getAuthor().getFirstName() + &quot; &quot; + reply.getAuthor().getLastName());</span>
+        
+        // Get author's first role name
+<span class="nc" id="L220">        String authorRole = reply.getAuthor().getRoles().stream()</span>
+<span class="nc" id="L221">                .findFirst()</span>
+<span class="nc" id="L222">                .map(role -&gt; role.getName().name())</span>
+<span class="nc" id="L223">                .orElse(&quot;USER&quot;);</span>
+<span class="nc" id="L224">        dto.setAuthorRole(authorRole);</span>
+        
+<span class="nc" id="L226">        dto.setCommentId(reply.getComment().getId());</span>
+<span class="nc" id="L227">        dto.setCreatedAt(reply.getCreatedAt());</span>
+<span class="nc" id="L228">        return dto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>

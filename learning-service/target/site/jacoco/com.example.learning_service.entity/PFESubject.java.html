@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PFESubject.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">learning-service</a> &gt; <a href="index.source.html" class="el_package">com.example.learning_service.entity</a> &gt; <span class="el_source">PFESubject.java</span></div><h1>PFESubject.java</h1><pre class="source lang-java linenums">package com.example.learning_service.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Entity
+@Table(name = &quot;pfe_subjects&quot;)
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;})
+public class PFESubject {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 500)
+    private String title;
+
+    @Column(nullable = false, columnDefinition = &quot;TEXT&quot;)
+    private String description;
+
+    @Column(columnDefinition = &quot;TEXT&quot;)
+    private String requirements;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = &quot;created_by&quot;, nullable = false)
+    @JsonIgnoreProperties({&quot;hibernateLazyInitializer&quot;, &quot;handler&quot;, &quot;password&quot;, &quot;roles&quot;})
+    private User createdBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PFEStatus status = PFEStatus.OPEN;
+
+    @Column(name = &quot;created_at&quot;, nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = &quot;updated_at&quot;)
+    private LocalDateTime updatedAt;
+
+    @OneToMany(mappedBy = &quot;subject&quot;, cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({&quot;subject&quot;})
+    private List&lt;Application&gt; applications;
+
+    @OneToMany(mappedBy = &quot;subject&quot;, cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({&quot;subject&quot;})
+    private List&lt;Document&gt; documents;
+
+    @OneToOne(mappedBy = &quot;subject&quot;, cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({&quot;subject&quot;})
+    private Evaluation evaluation;
+
+    @PrePersist
+    protected void onCreate() {
+<span class="nc" id="L61">        createdAt = LocalDateTime.now();</span>
+<span class="nc" id="L62">        updatedAt = LocalDateTime.now();</span>
+<span class="nc" id="L63">    }</span>
+
+    @PreUpdate
+    protected void onUpdate() {
+<span class="nc" id="L67">        updatedAt = LocalDateTime.now();</span>
+<span class="nc" id="L68">    }</span>
+
+<span class="nc" id="L70">    public enum PFEStatus {</span>
+<span class="nc" id="L71">        OPEN, ASSIGNED, COMPLETED</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.7.202105040129</span></div></body></html>
